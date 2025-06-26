@@ -1,34 +1,30 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query } from '@nestjs/common';
 import { DeclaracionesService } from './declaraciones.service';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
-  constructor(private readonly declaracionesService: DeclaracionesService) {}
+  constructor(private readonly declaracionesService: DeclaracionesService) { }
 
-  @Post()
-  create(@Body() createDeclaracioneDto: CreateDeclaracioneDto) {
-    return this.declaracionesService.create(createDeclaracioneDto);
+  @Get('/filtro')
+  filtrarUsuariosByValor(@Query('filter') filtro: string, @Query('page') page: number, @Query('pageSize') pageSize: number) {
+    return this.declaracionesService.filtrarDeclaracionesByValor(filtro, page, pageSize);
   }
 
-  @Get()
-  findAll() {
-    return this.declaracionesService.findAll();
+  @Post('/crear-declaracion')
+  create(@Body() createDeclaracioneDto: CreateDeclaracioneDto) {
+    return this.declaracionesService.generarNuevaDeclaracion(createDeclaracioneDto);
+  }
+
+  @Patch('/actualizar-declaracion')
+  actualizarDeclaracion(@Body() updateDeclaracioneDto: UpdateDeclaracioneDto) {
+    return this.declaracionesService.updateDeclaracion(updateDeclaracioneDto);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.declaracionesService.findOne(+id);
+  findById(@Param('id') id: string) {
+    return this.declaracionesService.findById(id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDeclaracioneDto: UpdateDeclaracioneDto) {
-    return this.declaracionesService.update(+id, updateDeclaracioneDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.declaracionesService.remove(+id);
-  }
 }

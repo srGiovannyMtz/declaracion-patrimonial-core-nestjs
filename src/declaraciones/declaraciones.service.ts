@@ -1,26 +1,156 @@
-import { Injectable } from '@nestjs/common';
-import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
+import { Model, Types } from 'mongoose';
+import { TIPO_DECLARACION_ENUM } from 'src/_utils/enum/tipoDeclaracion.enum';
+import { Declaracion, DeclaracionDocumento } from './schemas/declaracion.schema';
+import { Metadata } from './schemas/metadata.schema';
+import { declaracionConfiguracion } from 'src/_utils/conf/declaracion.conf';
+import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
+import { InjectModel } from '@nestjs/mongoose';
+import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
+import * as diacritics from 'diacritics';
 
 @Injectable()
 export class DeclaracionesService {
-  create(createDeclaracioneDto: CreateDeclaracioneDto) {
-    return 'This action adds a new declaracione';
+
+  constructor(
+    @InjectModel('declaraciones') private readonly declaracionModel: Model<DeclaracionDocumento>,
+  ) { }
+
+  async generarNuevaDeclaracion(createDeclaracioneDto: CreateDeclaracioneDto) {
+    try {
+      const { id_usuario, tipo_declaracion, year } = createDeclaracioneDto
+      if (!id_usuario) throw new HttpException({ status: HttpStatus.NOT_FOUND, message: 'El usuario no fue encontrado' }, HttpStatus.NOT_FOUND);
+      const usuarioObjectId = new Types.ObjectId(id_usuario)
+      let declaracion = new Declaracion()
+      declaracion.metadata = new Metadata();
+      declaracion.metadata.declaracionCompleta = true
+      declaracion.metadata.institucion = declaracionConfiguracion.NOMBRE_INSTINTUCION
+      declaracion.metadata.tipo = tipo_declaracion
+      declaracion.metadata.actualizacionConflictoInteres = false
+      declaracion.usuario = usuarioObjectId
+      declaracion.year = year
+      declaracion.estatusDeclaracion = EstatusDeclaracionEnum.ABIERTA
+      const resp = await this.declaracionModel.create(declaracion)
+      return resp
+    } catch (error) {
+      if (error.code === 11000) {
+        throw new HttpException({ status: HttpStatus.CONFLICT, message: 'Los datos están duplicados. Verifica que los valores sean únicos.', keyValue: error.keyValue }, HttpStatus.CONFLICT);
+      } else {
+        throw error;
+      }
+    }
   }
 
-  findAll() {
-    return `This action returns all declaraciones`;
+  async updateDeclaracion(updateDeclaracioneDto: UpdateDeclaracioneDto) {
+    try {
+      const { id_declaracion, id_usuario, nombre_categoria, nombre_seccion, respuestas_categoria } = updateDeclaracioneDto;
+      const declaracionObjectId = new Types.ObjectId(id_declaracion)
+      const usuarioObjectId = new Types.ObjectId(id_usuario)
+      const transformarTexto = (text: string) => diacritics.remove(text).trim().toUpperCase();
+      const respuestasCategoriaTransformada = Object.entries(respuestas_categoria).reduce((acc, [key, value]) => {
+        acc[key] = typeof value === 'string' ? transformarTexto(value) : value;
+        return acc;
+      }, {});
+
+      const declaracion = await this.declaracionModel.findOne({ _id: declaracionObjectId, usuario: usuarioObjectId }).exec();
+      if (!declaracion) {
+        throw new NotFoundException('Declaración no encontrada o no está asociada con el usuario.');
+      }
+
+      const result = await this.declaracionModel.updateOne(
+        { _id: id_declaracion },
+        { $set: { [`declaracion.${nombre_seccion}.${nombre_categoria}`]: respuestasCategoriaTransformada } },
+        { upsert: true }
+      );
+
+      if (result.modifiedCount === 0 && (!result.upsertedId || !result.upsertedId._id)) {
+        throw new NotFoundException('Declaración no encontrada o sin modificaciones.');
+      }
+
+      return { mensaje: 'Declaración actualizada correctamente' };
+    } catch (error) {
+      console.error('Error al actualizar declaración:', error);
+      throw error;
+    }
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} declaracione`;
+
+  async findAll(page: number, pageSize: number) {
+    try {
+      const pageTmp = page ? page : 1;
+      const pageSizeTmp = page ? pageSize : 10;
+      const totalItems = await this.declaracionModel.countDocuments().exec();
+      const totalPages = Math.ceil(totalItems / pageSizeTmp);
+      const resp = await this.declaracionModel
+        .find()
+        .populate({
+          path: 'declaraciones',
+        })
+        .sort({ createdAt: -1 })
+        .skip((pageTmp - 1) * pageSizeTmp)
+        .limit(pageSizeTmp)
+        .exec()
+      const hasNextPage = pageTmp < totalPages;
+      return {
+        data: resp,
+        totalRows: totalItems,
+        page: pageTmp,
+        totalPages: totalPages,
+        pageSize: pageSizeTmp,
+        hasNextPage
+      }
+    } catch (error) {
+      throw error
+    }
   }
 
-  update(id: number, updateDeclaracioneDto: UpdateDeclaracioneDto) {
-    return `This action updates a #${id} declaracione`;
+  async filtrarDeclaracionesByValor(filter: string, page: number, pageSize: number) {
+    try {
+      let query = {};
+      const pageTmp = page ? page : 1;
+      const pageSizeTmp = pageSize ? pageSize : 10;
+      const totalItems = await this.declaracionModel.countDocuments(query).exec();
+      const totalPages = Math.ceil(totalItems / pageSizeTmp);
+      if (filter) {
+        const regexFilter = new RegExp(`^${diacritics.remove(filter)}`, 'iu');
+        query = {
+          $or: [
+            { 'metadata.tipo': { $regex: regexFilter } },
+          ],
+        };
+      }
+
+      const matchesUsers = await this.declaracionModel
+        .find(query)
+        .sort({ createdAt: -1 })
+        .skip((pageTmp - 1) * pageSizeTmp)
+        .limit(pageSizeTmp)
+        .exec();
+
+      const hasNextPage = pageTmp < totalPages;
+      const respData = {
+        data: matchesUsers,
+        totalRows: totalItems,
+        totalPages: totalPages,
+        page: pageTmp,
+        pageSize: pageSizeTmp,
+        hasNextPage,
+      }
+      return respData
+    } catch (error) {
+      throw error;
+    }
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} declaracione`;
+  async findById(id: string | Types.ObjectId) {
+    try {
+      const idTmp = new Types.ObjectId(id)
+      const resp = await this.declaracionModel.findById(idTmp).exec()
+      return resp
+    } catch (error) {
+      throw error
+    }
   }
+
 }
