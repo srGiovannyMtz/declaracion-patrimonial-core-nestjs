@@ -1,13 +1,21 @@
-import { Controller, Get, Post, Body, Patch, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards } from '@nestjs/common';
 import { DeclaracionesService } from './declaraciones.service';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { Permissions } from 'src/auth/decorators/permissions.decorator';
+import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
+import { RolesGuard } from 'src/auth/guard/roles.guard';
+import { PermissionsGuard } from 'src/auth/guard/permissions.guard';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
   constructor(private readonly declaracionesService: DeclaracionesService) { }
 
   @Get('/filtro')
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('CONSULTOR')
+  @Permissions('VIEW_DECLARACION')
   filtrarUsuariosByValor(@Query('filter') filtro: string, @Query('page') page: number, @Query('pageSize') pageSize: number) {
     return this.declaracionesService.filtrarDeclaracionesByValor(filtro, page, pageSize);
   }
@@ -26,5 +34,4 @@ export class DeclaracionesController {
   findById(@Param('id') id: string) {
     return this.declaracionesService.findById(id);
   }
-
 }
