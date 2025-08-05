@@ -14,6 +14,10 @@ export class CreateDeclaracioneDto {
     @IsEnum(TIPO_DECLARACION_ENUM, { message: 'El tipo de declaración debe ser uno de: INICIAL, MODIFICACIÓN o CONCLUSIÓN' })
     readonly tipo_declaracion: TIPO_DECLARACION_ENUM; 
 
+    @ApiProperty({ example: false })
+    @IsNotEmpty()
+    readonly reutilizar_respuesta: boolean;
+
     @ApiProperty({ example: 2023 })
     @IsNotEmpty()
     readonly year: number;
