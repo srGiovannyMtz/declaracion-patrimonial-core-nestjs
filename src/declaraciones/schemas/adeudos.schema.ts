@@ -1,0 +1,82 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document } from 'mongoose';
+import { Monto } from './monto.schema';
+import { TitularBien } from './titularBien.schema';
+import { Tercero } from './tercero.schema';
+
+@Schema()
+class TipoAdeudo {
+  @Prop({
+    enum: ['CHIP', 'CAUT', 'CPER', 'TCRN', 'TCRD', 'PRPE', 'OTRO'],
+    required: true
+  })
+  clave: string;
+
+  @Prop({ required: true })
+  valor: string;
+}
+
+@Schema()
+class OtorganteCredito {
+  @Prop({ enum: ['FISICA', 'MORAL'], required: true })
+  tipoPersona: string;
+
+  @Prop({ required: true })
+  nombreInstitucion: string;
+
+  @Prop({ required: true })
+  rfc: string;
+}
+
+@Schema()
+class LocalizacionAdeudo {
+  @Prop({ maxlength: 2, required: true })
+  pais: string;
+}
+
+@Schema()
+class Adeudo {
+  @Prop({ enum: ['AGREGAR', 'MODIFICAR', 'SIN_CAMBIOS', 'BAJA'], required: true })
+  tipoOperacion: string;
+
+  @Prop({ type: [TitularBien], default: [] })
+  titular: TitularBien[];
+
+  @Prop({ type: () => TipoAdeudo, required: true })
+  tipoAdeudo: TipoAdeudo;
+
+  @Prop({ required: true })
+  numeroCuentaContrato: string;
+
+  @Prop({ required: true })
+  fechaAdquisicion: string;
+
+  @Prop({ type: () => Monto, required: true })
+  montoOriginal: Monto;
+
+  @Prop({ type: () => Monto, required: true })
+  saldoInsolutoSituacionActual: Monto;
+
+  @Prop({ type: [Tercero], default: [] })
+  tercero: Tercero[];
+
+  @Prop({ type: () => OtorganteCredito, required: true })
+  otorganteCredito: OtorganteCredito;
+
+  @Prop({ type: () => LocalizacionAdeudo, required: true })
+  localizacionAdeudo: LocalizacionAdeudo;
+}
+
+@Schema()
+export class AdeudosPasivos extends Document {
+  @Prop({ required: true })
+  ninguno: boolean;
+
+  @Prop({ type: [Adeudo], default: [] })
+  adeudo: Adeudo[];
+
+  @Prop()
+  aclaracionesObservaciones: string;
+}
+
+export const AdeudosPasivosSchema = SchemaFactory.createForClass(AdeudosPasivos);

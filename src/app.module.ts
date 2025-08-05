@@ -4,7 +4,8 @@ import { AppService } from './app.service';
 import { DeclaracionesModule } from './declaraciones/declaraciones.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TemporalModule } from './temporal/temporal.module';
+import { AuthModule } from './auth/auth.module';
+import { UsuariosModule } from './usuarios/usuarios.module';
 
 
 @Module({
@@ -19,7 +20,8 @@ import { TemporalModule } from './temporal/temporal.module';
               })
             }),
             DeclaracionesModule,
-            TemporalModule
+            AuthModule,
+            UsuariosModule,
           ],
   controllers: [AppController],
   providers: [AppService],
