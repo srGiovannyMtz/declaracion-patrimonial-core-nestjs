@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
@@ -32,7 +32,21 @@ export class UsuariosService {
     return this.usuarioModel.findOne({ correo }).exec();
   }
 
+  async findByCurp(curp: string): Promise<UsuarioDocumento | null> {
+    return this.usuarioModel.findOne({ curp }).exec();
+  }
+
   async findById(id: string) {
     return this.usuarioModel.findById(id).select('+roles +permissions').exec();
+  }
+
+  async findOneByNumEmpleado(num_empleado: string) {
+    try {
+      const usuario = await this.usuarioModel.findOne({ where: { num_empleado } });
+      if (!usuario) { throw new NotFoundException(`usuario #${num_empleado} no encontrado`) }
+      return usuario;
+    } catch (error) {
+      throw new HttpException({ status: HttpStatus.INTERNAL_SERVER_ERROR, error: `Ocurrió un error al encontrar el usuario con el id ${num_empleado}.` }, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
 }

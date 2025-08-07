@@ -10,20 +10,20 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 
 @Module({
   imports: [
-            ConfigModule.forRoot({
-              isGlobal: true
-            }),
-            MongooseModule.forRootAsync({
-              inject:[ConfigService],
-              useFactory: (config: ConfigService) => ({
-                uri:config.get<string>('MONGO_URL_DB')
-              })
-            }),
-            DeclaracionesModule,
-            AuthModule,
-            UsuariosModule,
-          ],
+    ConfigModule.forRoot({
+      isGlobal: true
+    }),
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.get<string>('MONGO_URL_DB')
+      })
+    }),
+    DeclaracionesModule,
+    AuthModule,
+    UsuariosModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }
