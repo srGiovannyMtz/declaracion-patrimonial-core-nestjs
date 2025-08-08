@@ -1,4 +1,3 @@
-
 export enum RolesUsuarioEnum {
     ADMINISTRADOR = 'ADMINISTRADOR',
     USUARIO = 'USUARIO',

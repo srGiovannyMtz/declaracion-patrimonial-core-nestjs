@@ -42,7 +42,7 @@ export class UsuariosService {
 
   async findOneByNumEmpleado(num_empleado: string) {
     try {
-      const usuario = await this.usuarioModel.findOne({ where: { num_empleado } });
+      const usuario = await this.usuarioModel.findOne({ num_empleado });
       if (!usuario) { throw new NotFoundException(`usuario #${num_empleado} no encontrado`) }
       return usuario;
     } catch (error) {

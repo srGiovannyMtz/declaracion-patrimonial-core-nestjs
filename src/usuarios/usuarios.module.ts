@@ -7,9 +7,6 @@ import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
     MongooseModule.forFeature([
       { name: 'usuarios', schema: UsuarioSchema }
     ])

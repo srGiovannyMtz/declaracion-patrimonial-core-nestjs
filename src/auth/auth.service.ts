@@ -30,7 +30,7 @@ export class AuthService {
 
     const payload = {
       sub: usuario._id,
-      email: usuario.correo,
+      num_empleado: usuario.num_empleado,
       roles: usuario.roles,
       permissions: usuario.permisos,
     };
@@ -58,10 +58,10 @@ export class AuthService {
       if (!token) throw new HttpException({ status: HttpStatus.UNAUTHORIZED, message: 'Token inválido' }, HttpStatus.UNAUTHORIZED);
       const decoded = this.jwtService.verify(token);
       if (!decoded) throw new HttpException({ status: HttpStatus.UNAUTHORIZED, message: 'Token inválido' }, HttpStatus.UNAUTHORIZED);
-      const tokenUser: { username: string } = decoded.usuario;
-      const validUsuario = await this.usuariosService.findOneByNumEmpleado(tokenUser.username)
+      const tokenUser: { num_empleado: string } = decoded;
+      const validUsuario = await this.usuariosService.findOneByNumEmpleado(tokenUser.num_empleado);
       if (!validUsuario) throw new HttpException({ status: HttpStatus.UNAUTHORIZED, message: 'Token inválido' }, HttpStatus.UNAUTHORIZED);
-      return decoded.usuario;
+      return decoded;
     } catch (error) {
       throw error
     }

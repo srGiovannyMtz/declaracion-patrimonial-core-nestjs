@@ -6,6 +6,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
+import { CatalogoPermisosModule } from './catalogo_permisos/catalogo_permisos.module';
+import { CatalogoRolesModule } from './catalogo_roles/catalogo_roles.module';
 
 
 @Module({
@@ -22,6 +24,8 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     DeclaracionesModule,
     AuthModule,
     UsuariosModule,
+    CatalogoPermisosModule,
+    CatalogoRolesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
