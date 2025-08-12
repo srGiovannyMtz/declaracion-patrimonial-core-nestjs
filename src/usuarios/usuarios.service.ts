@@ -5,6 +5,7 @@ import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import { CrearUsuarioDTO } from './dto/create-usuario.dto';
+import { randomBytes } from 'crypto';
 
 @Injectable()
 export class UsuariosService {
@@ -14,19 +15,23 @@ export class UsuariosService {
   ) { }
 
   async create(data: CrearUsuarioDTO) {
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(data.password, salt);
+  // Generar contraseña aleatoria de 12 caracteres
+  const plainPassword = randomBytes(9).toString('base64'); 
 
-    const nuevoUsuario = new this.usuarioModel({
-      ...data,
-      password: hashedPassword,
-    });
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(plainPassword, salt);
 
-    const usuarioGuardado = await nuevoUsuario.save();
-    const userObj = usuarioGuardado.toObject() as any;
-    delete userObj.password;
-    return userObj;
-  }
+  const nuevoUsuario = new this.usuarioModel({
+    ...data,
+    password: hashedPassword,
+  });
+
+  const usuarioGuardado = await nuevoUsuario.save();
+  const userObj = usuarioGuardado.toObject() as any;
+  delete userObj.password;
+
+  return { ...userObj, passwordGenerada: plainPassword };
+}
 
   async findByCorreo(correo: string): Promise<UsuarioDocumento | null> {
     return this.usuarioModel.findOne({ correo }).exec();

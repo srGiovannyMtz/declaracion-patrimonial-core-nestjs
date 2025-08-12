@@ -27,13 +27,16 @@ export class Usuario {
     dependencia: string;
 
     @Prop({ required: true })
-    puesto: string;
+    nombramiento: string;
 
     @Prop({ required: true })
-    rfc: string;
+    grupo: string;
 
     @Prop({ required: true })
     curp: string;
+
+    @Prop({ required: true })
+    tomaPosesion: Date;
 
     @Prop({ required: true, enum: RolesUsuarioEnum, type: [String] })
     roles: RolesUsuarioEnum[];

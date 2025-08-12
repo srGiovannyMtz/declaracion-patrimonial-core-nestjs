@@ -14,4 +14,4 @@ import { CatalogoPermisosService } from './catalogo_permisos.service';
   providers: [CatalogoPermisosService],
   exports: [CatalogoPermisosService]
 })
-export class CatalogoPermisosModule {}
+export class CatalogoPermisosModule {} 

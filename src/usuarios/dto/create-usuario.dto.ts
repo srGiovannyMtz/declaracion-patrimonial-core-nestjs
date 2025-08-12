@@ -1,6 +1,7 @@
-import { IsArray, IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
+import { IsArray, IsDate, IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
 import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
 import { PermisosUsuarioEnum } from 'src/_utils/enum/permisosUsuario.enum';
+import { Type } from 'class-transformer';
 
 export class CrearUsuarioDTO {
   @IsNotEmpty()
@@ -20,23 +21,24 @@ export class CrearUsuarioDTO {
 
   @IsNotEmpty()
   @IsString()
-  readonly password: string;
-
-  @IsNotEmpty()
-  @IsString()
   readonly dependencia: string;
 
   @IsNotEmpty()
   @IsString()
-  readonly puesto: string;
-
-  @IsNotEmpty()
-  @IsString()
-  readonly rfc: string;
+  readonly nombramiento: string;
 
   @IsNotEmpty()
   @IsString()
   readonly curp: string;
+
+  @IsNotEmpty()
+  @IsString()
+  readonly grupo: string;
+
+  @IsNotEmpty()
+  @Type(() => Date)
+  @IsDate()
+  readonly tomaPosesion: Date;
 
   @IsArray()
   @IsEnum(RolesUsuarioEnum, { each: true })
