@@ -1,57 +1,301 @@
-import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { UpdateUsuarioDto } from './dto/update-usuario.dto';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  BadRequestException
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { CrearUsuarioDTO } from './dto/create-usuario.dto';
 import { randomBytes } from 'crypto';
+import { UpdateUsuarioDto } from './dto/update-usuario.dto';
+import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
+import { CrearUsuarioDTO } from './dto/create-usuario.dto';
+import { CambiarEstadoDto } from './dto/cambiar-estado.dto';
+import { BuscarUsuariosDto } from './dto/buscar-usuarios.dto';
+
+interface PaginationResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
 
 @Injectable()
 export class UsuariosService {
-
   constructor(
-    @InjectModel('usuarios') private readonly usuarioModel: Model<UsuarioDocumento>,
+    @InjectModel(Usuario.name)
+    private readonly usuarioModel: Model<UsuarioDocumento>,
   ) { }
 
   async create(data: CrearUsuarioDTO) {
-  // Generar contraseña aleatoria de 12 caracteres
-  const plainPassword = randomBytes(9).toString('base64'); 
-
-  const salt = await bcrypt.genSalt(10);
-  const hashedPassword = await bcrypt.hash(plainPassword, salt);
-
-  const nuevoUsuario = new this.usuarioModel({
-    ...data,
-    password: hashedPassword,
-  });
-
-  const usuarioGuardado = await nuevoUsuario.save();
-  const userObj = usuarioGuardado.toObject() as any;
-  delete userObj.password;
-
-  return { ...userObj, passwordGenerada: plainPassword };
-}
-
-  async findByCorreo(correo: string): Promise<UsuarioDocumento | null> {
-    return this.usuarioModel.findOne({ correo }).exec();
-  }
-
-  async findByCurp(curp: string): Promise<UsuarioDocumento | null> {
-    return this.usuarioModel.findOne({ curp }).exec();
-  }
-
-  async findById(id: string) {
-    return this.usuarioModel.findById(id).select('+roles +permissions').exec();
-  }
-
-  async findOneByNumEmpleado(num_empleado: string) {
-    try {
-      const usuario = await this.usuarioModel.findOne({ num_empleado });
-      if (!usuario) { throw new NotFoundException(`usuario #${num_empleado} no encontrado`) }
-      return usuario;
-    } catch (error) {
-      throw new HttpException({ status: HttpStatus.INTERNAL_SERVER_ERROR, error: `Ocurrió un error al encontrar el usuario con el id ${num_empleado}.` }, HttpStatus.INTERNAL_SERVER_ERROR);
+    const existeNumEmpleado = await this.usuarioModel.findOne({
+      num_empleado: data.num_empleado
+    });
+    if (existeNumEmpleado) {
+      throw new ConflictException('El número de empleado ya está registrado');
     }
+    const existeCorreo = await this.usuarioModel.findOne({
+      correo: data.correo
+    });
+    if (existeCorreo) {
+      throw new ConflictException('El correo electrónico ya está registrado');
+    }
+
+    const plainPassword = randomBytes(9).toString('base64');
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(plainPassword, salt);
+
+    const nuevoUsuario = new this.usuarioModel({
+      ...data,
+      password: hashedPassword,
+      activo: true,
+    });
+
+    const usuarioGuardado = await nuevoUsuario.save();
+    const userObj = usuarioGuardado.toObject();
+    const { password, ...userWithoutPassword } = userObj;
+
+    return {
+      ...userWithoutPassword,
+      passwordGenerada: plainPassword
+    };
+  }
+
+  async findById(id: string): Promise<UsuarioDocumento> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID de usuario no válido');
+    }
+
+    const usuario = await this.usuarioModel.findById(id)
+      .select('+roles +permisos')
+      .populate('roles', 'clave descripcion')
+      .populate('permisos', 'clave descripcion')
+      .exec();
+
+    if (!usuario) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+
+    return usuario;
+  }
+
+  async findOneByNumEmpleado(num_empleado: string): Promise<UsuarioDocumento> {
+    const usuario = await this.usuarioModel.findOne({ num_empleado })
+      .select('+roles +permisos')
+      .populate('roles', 'clave descripcion')
+      .populate('permisos', 'clave descripcion')
+      .exec();
+
+    if (!usuario) {
+      throw new NotFoundException(`Usuario #${num_empleado} no encontrado`);
+    }
+
+    return usuario;
+  }
+
+  async findByCorreo(correo: string): Promise<UsuarioDocumento> {
+    const usuario = await this.usuarioModel.findOne({ correo })
+      .select('+password +roles +permisos')
+      .populate('roles', 'clave descripcion')
+      .populate('permisos', 'clave descripcion')
+      .exec();
+
+    if (!usuario) {
+      throw new NotFoundException(`Usuario con correo ${correo} no encontrado`);
+    }
+
+    return usuario;
+  }
+
+  async findByCurp(curp: string): Promise<UsuarioDocumento> {
+    const usuario = await this.usuarioModel.findOne({ curp })
+      .select('+roles +permisos')
+      .populate('roles', 'clave descripcion')
+      .populate('permisos', 'clave descripcion')
+      .exec();
+
+    if (!usuario) {
+      throw new NotFoundException(`Usuario con CURP ${curp} no encontrado`);
+    }
+
+    return usuario;
+  }
+
+  async update(id: string, updateData: UpdateUsuarioDto): Promise<UsuarioDocumento> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID de usuario no válido');
+    }
+
+    const usuarioExistente = await this.usuarioModel.findById(id).exec();
+    if (!usuarioExistente) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+
+    if (updateData.num_empleado && updateData.num_empleado !== usuarioExistente.num_empleado) {
+      const existeNumEmpleado = await this.usuarioModel.findOne({
+        num_empleado: updateData.num_empleado,
+        _id: { $ne: id } 
+      });
+      if (existeNumEmpleado) {
+        throw new ConflictException('El número de empleado ya está registrado');
+      }
+    }
+
+    if (updateData.correo && updateData.correo !== usuarioExistente.correo) {
+      const existeCorreo = await this.usuarioModel.findOne({
+        correo: updateData.correo,
+        _id: { $ne: id } 
+      });
+      if (existeCorreo) {
+        throw new ConflictException('El correo electrónico ya está registrado');
+      }
+    }
+
+    const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
+      id,
+      { ...updateData, updatedAt: new Date() },
+      { new: true }
+    )
+      .select('+roles +permisos')
+      .populate('roles', 'clave descripcion')
+      .populate('permisos', 'clave descripcion')
+      .exec();
+
+    if (!usuarioActualizado) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+
+    return usuarioActualizado;
+  }
+
+  async cambiarEstado(id: string, estadoDto: CambiarEstadoDto): Promise<UsuarioDocumento> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID de usuario no válido');
+    }
+
+    const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
+      id,
+      { activo: estadoDto.activo, updatedAt: new Date() },
+      { new: true }
+    )
+      .select('+roles +permisos')
+      .populate('roles', 'clave descripcion')
+      .populate('permisos', 'clave descripcion')
+      .exec();
+
+    if (!usuarioActualizado) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+
+    return usuarioActualizado;
+  }
+
+  async remove(id: string): Promise<{ message: string }> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID de usuario no válido');
+    }
+
+    const usuario = await this.usuarioModel.findByIdAndUpdate(
+      id,
+      { activo: false, deletedAt: new Date() },
+      { new: true }
+    ).exec();
+
+    if (!usuario) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+
+    return { message: 'Usuario desactivado correctamente' };
+  }
+
+  async findAll(
+    page = 1,
+    limit = 10
+  ): Promise<PaginationResult<UsuarioDocumento>> {
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.usuarioModel.find()
+        .select('-password')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('roles', 'clave descripcion')
+        .populate('permisos', 'clave descripcion')
+        .exec(),
+      this.usuarioModel.countDocuments().exec()
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages
+    };
+  }
+
+  async search(
+    query: BuscarUsuariosDto,
+    page = 1,
+    limit = 10
+  ): Promise<PaginationResult<UsuarioDocumento>> {
+    const skip = (page - 1) * limit;
+    const { num_empleado, nombre, correo, dependencia, grupo, activo } = query;
+    const searchQuery: any = {};
+
+    if (num_empleado) searchQuery.num_empleado = { $regex: num_empleado, $options: 'i' };
+    if (nombre) searchQuery.nombre = { $regex: nombre, $options: 'i' };
+    if (correo) searchQuery.correo = { $regex: correo, $options: 'i' };
+    if (dependencia) searchQuery.dependencia = dependencia;
+    if (grupo) searchQuery.grupo = grupo;
+    if (activo !== undefined) searchQuery.activo = activo;
+
+    const [data, total] = await Promise.all([
+      this.usuarioModel.find(searchQuery)
+        .select('-password')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('roles', 'clave descripcion')
+        .populate('permisos', 'clave descripcion')
+        .exec(),
+      this.usuarioModel.countDocuments(searchQuery).exec()
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages
+    };
+  }
+
+  async resetPassword(id: string): Promise<{ passwordGenerada: string }> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID de usuario no válido');
+    }
+    const plainPassword = randomBytes(9).toString('base64');
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(plainPassword, salt);
+
+    const usuario = await this.usuarioModel.findByIdAndUpdate(
+      id,
+      { password: hashedPassword, updatedAt: new Date() },
+      { new: true }
+    ).exec();
+
+    if (!usuario) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+
+    return { passwordGenerada: plainPassword };
   }
 }
