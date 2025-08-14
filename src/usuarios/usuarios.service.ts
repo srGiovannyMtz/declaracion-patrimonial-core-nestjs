@@ -9,24 +9,16 @@ import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
-import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
 import { CrearUsuarioDTO } from './dto/create-usuario.dto';
 import { CambiarEstadoDto } from './dto/cambiar-estado.dto';
 import { BuscarUsuariosDto } from './dto/buscar-usuarios.dto';
-
-interface PaginationResult<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+import { PaginationResult } from 'src/_utils/interfaces/pagination-result.interface';
+import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
 
 @Injectable()
 export class UsuariosService {
   constructor(
-    @InjectModel(Usuario.name)
-    private readonly usuarioModel: Model<UsuarioDocumento>,
+    @InjectModel(Usuario.name) private readonly usuarioModel: Model<UsuarioDocumento>,
   ) { }
 
   async create(data: CrearUsuarioDTO) {

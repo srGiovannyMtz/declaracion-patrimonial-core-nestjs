@@ -1,19 +1,118 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { 
+  Controller, 
+  Get, 
+  Post, 
+  Body, 
+  Patch, 
+  Param, 
+  Delete, 
+  Query 
+} from '@nestjs/common';
+import { 
+  ApiTags, 
+  ApiOperation, 
+  ApiResponse, 
+  ApiBody, 
+  ApiParam, 
+  ApiQuery,
+  ApiBearerAuth 
+} from '@nestjs/swagger';
 import { UsuariosService } from './usuarios.service';
 import { CrearUsuarioDTO } from './dto/create-usuario.dto';
+import { UpdateUsuarioDto } from './dto/update-usuario.dto';
+import { CambiarEstadoDto } from './dto/cambiar-estado.dto';
+import { BuscarUsuariosDto } from './dto/buscar-usuarios.dto';
 
+@ApiTags('Usuarios')
+@ApiBearerAuth()
 @Controller('usuarios')
 export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) { }
 
-  @Post('crear-usuarios')
+  @Post()
+  @ApiOperation({ summary: 'Crear un nuevo usuario', description: 'Crea un nuevo usuario con contraseña generada automáticamente' })
+  @ApiResponse({ status: 201, description: 'Usuario creado correctamente' })
+  @ApiResponse({ status: 400, description: 'Datos de entrada inválidos' })
+  @ApiResponse({ status: 409, description: 'El número de empleado o correo ya existen' })
+  @ApiBody({ type: CrearUsuarioDTO })
   create(@Body() createUsuarioDto: CrearUsuarioDTO) {
     return this.usuariosService.create(createUsuarioDto);
   }
 
-  @Get(':id')
-  findOneById(@Param('id') id: string) {
-    return this.usuariosService.findOneByNumEmpleado(id);
+  @Get()
+  @ApiOperation({ summary: 'Obtener listado de usuarios', description: 'Obtiene un listado paginado de todos los usuarios' })
+  @ApiResponse({ status: 200, description: 'Listado de usuarios obtenido correctamente' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Página a obtener (por defecto: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Límite de resultados por página (por defecto: 10)' })
+  findAll(
+    @Query('page') page = 1,
+    @Query('limit') limit = 10
+  ) {
+    return this.usuariosService.findAll(page, limit);
   }
 
+  @Get('buscar')
+  @ApiOperation({ summary: 'Buscar usuarios', description: 'Busca usuarios según criterios específicos' })
+  @ApiResponse({ status: 200, description: 'Resultados de búsqueda obtenidos correctamente' })
+  @ApiQuery({ type: BuscarUsuariosDto })
+  search(@Query() query: BuscarUsuariosDto) {
+    return this.usuariosService.search(query);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Obtener usuario por ID', description: 'Obtiene los detalles de un usuario específico por su ID' })
+  @ApiResponse({ status: 200, description: 'Usuario encontrado' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'id', description: 'ID del usuario' })
+  findOneById(@Param('id') id: string) {
+    return this.usuariosService.findById(id);
+  }
+
+  @Get('numero-empleado/:num_empleado')
+  @ApiOperation({ summary: 'Obtener usuario por número de empleado', description: 'Obtiene los detalles de un usuario por su número de empleado' })
+  @ApiResponse({ status: 200, description: 'Usuario encontrado' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'num_empleado', description: 'Número de empleado' })
+  findOneByNumEmpleado(@Param('num_empleado') num_empleado: string) {
+    return this.usuariosService.findOneByNumEmpleado(num_empleado);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Actualizar usuario', description: 'Actualiza los datos de un usuario existente' })
+  @ApiResponse({ status: 200, description: 'Usuario actualizado correctamente' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiResponse({ status: 409, description: 'Conflicto con datos únicos (número empleado/correo)' })
+  @ApiParam({ name: 'id', description: 'ID del usuario a actualizar' })
+  @ApiBody({ type: UpdateUsuarioDto })
+  update(@Param('id') id: string, @Body() updateUsuarioDto: UpdateUsuarioDto) {
+    return this.usuariosService.update(id, updateUsuarioDto);
+  }
+
+  @Patch(':id/estado')
+  @ApiOperation({ summary: 'Cambiar estado de usuario', description: 'Activa/desactiva un usuario (borrado lógico)' })
+  @ApiResponse({ status: 200, description: 'Estado del usuario actualizado' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'id', description: 'ID del usuario' })
+  @ApiBody({ type: CambiarEstadoDto })
+  cambiarEstado(@Param('id') id: string, @Body() estadoDto: CambiarEstadoDto) {
+    return this.usuariosService.cambiarEstado(id, estadoDto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Eliminar usuario', description: 'Elimina un usuario (borrado lógico)' })
+  @ApiResponse({ status: 200, description: 'Usuario eliminado correctamente' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'id', description: 'ID del usuario a eliminar' })
+  remove(@Param('id') id: string) {
+    return this.usuariosService.remove(id);
+  }
+
+  @Post(':id/reset-password')
+  @ApiOperation({ summary: 'Resetear contraseña', description: 'Genera una nueva contraseña aleatoria para el usuario' })
+  @ApiResponse({ status: 200, description: 'Contraseña reseteada correctamente' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'id', description: 'ID del usuario' })
+  resetPassword(@Param('id') id: string) {
+    return this.usuariosService.resetPassword(id);
+  }
 }
