@@ -2,10 +2,11 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
-  BadRequestException
+  BadRequestException,
+  InternalServerErrorException
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import mongoose, { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
@@ -116,50 +117,75 @@ export class UsuariosService {
   }
 
   async update(id: string, updateData: UpdateUsuarioDto): Promise<UsuarioDocumento> {
-    if (!Types.ObjectId.isValid(id)) {
-      throw new BadRequestException('ID de usuario no válido');
-    }
-
-    const usuarioExistente = await this.usuarioModel.findById(id).exec();
-    if (!usuarioExistente) {
-      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
-    }
-
-    if (updateData.num_empleado && updateData.num_empleado !== usuarioExistente.num_empleado) {
-      const existeNumEmpleado = await this.usuarioModel.findOne({
-        num_empleado: updateData.num_empleado,
-        _id: { $ne: id } 
-      });
-      if (existeNumEmpleado) {
-        throw new ConflictException('El número de empleado ya está registrado');
+    try {
+      if (!Types.ObjectId.isValid(id)) {
+        throw new BadRequestException('ID de usuario no válido');
       }
-    }
 
-    if (updateData.correo && updateData.correo !== usuarioExistente.correo) {
-      const existeCorreo = await this.usuarioModel.findOne({
-        correo: updateData.correo,
-        _id: { $ne: id } 
-      });
-      if (existeCorreo) {
-        throw new ConflictException('El correo electrónico ya está registrado');
+      const usuarioExistente = await this.usuarioModel.findById(id).exec();
+      if (!usuarioExistente) {
+        throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
       }
+
+      if (updateData.num_empleado && updateData.num_empleado !== usuarioExistente.num_empleado) {
+        const existeNumEmpleado = await this.usuarioModel.findOne({
+          num_empleado: updateData.num_empleado,
+          _id: { $ne: id }
+        });
+        if (existeNumEmpleado) {
+          throw new ConflictException('El número de empleado ya está registrado');
+        }
+      }
+
+      if (updateData.correo && updateData.correo !== usuarioExistente.correo) {
+        const existeCorreo = await this.usuarioModel.findOne({
+          correo: updateData.correo,
+          _id: { $ne: id }
+        });
+        if (existeCorreo) {
+          throw new ConflictException('El correo electrónico ya está registrado');
+        }
+      }
+
+      const datosActualizacion = {
+        ...updateData,
+        updatedAt: new Date()
+      };
+
+      const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
+        id,
+        datosActualizacion,
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+        .select('+roles +permisos')
+        .populate('roles', 'clave descripcion')
+        .populate('permisos', 'clave descripcion')
+        .lean()
+        .exec();
+
+      if (!usuarioActualizado) {
+        throw new NotFoundException(`No se pudo actualizar el usuario con ID ${id}`);
+      }
+      const cambiosNoAplicados = Object.keys(updateData).filter(
+        key => JSON.stringify(usuarioActualizado[key]) !== JSON.stringify(updateData[key])
+      );
+      if (cambiosNoAplicados.length > 0) {
+        console.warn(`Advertencia: Los siguientes campos no se actualizaron: ${cambiosNoAplicados.join(', ')}`);
+      }
+      return usuarioActualizado;
+    } catch (error) {
+      console.error('Error en servicio update:', error);
+      if (error instanceof mongoose.Error.ValidationError) {
+        throw new BadRequestException(`Error de validación: ${error.message}`);
+      }
+      if (error.code === 11000) {
+        throw new ConflictException('Error de duplicado: ' + error.message);
+      }
+      throw new InternalServerErrorException('Error al actualizar el usuario');
     }
-
-    const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
-      id,
-      { ...updateData, updatedAt: new Date() },
-      { new: true }
-    )
-      .select('+roles +permisos')
-      .populate('roles', 'clave descripcion')
-      .populate('permisos', 'clave descripcion')
-      .exec();
-
-    if (!usuarioActualizado) {
-      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
-    }
-
-    return usuarioActualizado;
   }
 
   async cambiarEstado(id: string, estadoDto: CambiarEstadoDto): Promise<UsuarioDocumento> {

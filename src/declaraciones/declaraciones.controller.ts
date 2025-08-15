@@ -34,4 +34,9 @@ export class DeclaracionesController {
   findById(@Param('id') id: string) {
     return this.declaracionesService.findById(id);
   }
+
+  @Get('usuario/:num_empleado/paginado')
+  findAllByUsuarioPaginated(@Param('num_empleado') num_empleado: string, @Query('page') page: number = 1, @Query('limit') limit: number = 10) {
+    return this.declaracionesService.findAllByNumEmpleadoPaginated(num_empleado, page, limit);
+  }
 }

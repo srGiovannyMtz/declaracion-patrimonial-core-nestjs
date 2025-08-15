@@ -1,7 +1,6 @@
-import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
 import { Model, Types } from 'mongoose';
-import { TIPO_DECLARACION_ENUM } from 'src/_utils/enum/tipoDeclaracion.enum';
 import { Declaracion, DeclaracionDocumento } from './schemas/declaracion.schema';
 import { Metadata } from './schemas/metadata.schema';
 import { declaracionConfiguracion } from 'src/_utils/conf/declaracion.conf';
@@ -9,13 +8,56 @@ import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum'
 import { InjectModel } from '@nestjs/mongoose';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import * as diacritics from 'diacritics';
+import { UsuariosService } from 'src/usuarios/usuarios.service';
 
 @Injectable()
 export class DeclaracionesService {
 
   constructor(
     @InjectModel('declaraciones') private readonly declaracionModel: Model<DeclaracionDocumento>,
+    private usuarioService: UsuariosService
   ) { }
+
+  async findAllByUsuario(usuarioId: string): Promise<Omit<DeclaracionDocumento, 'declaracion'>[]> {
+    if (!Types.ObjectId.isValid(usuarioId)) {
+      throw new BadRequestException('ID de usuario no válido');
+    }
+
+    return this.declaracionModel.find(
+      { usuario: new Types.ObjectId(usuarioId) },
+      { declaracion: 0 } // Excluye el campo declaracion
+    )
+      .sort({ createdAt: -1 }) // Ordena por fecha descendente
+      .lean()
+      .exec();
+  }
+
+  async findAllByNumEmpleadoPaginated(num_empleado: string, page: number = 1, limit: number = 10) {
+    const usuario = await this.usuarioService.findOneByNumEmpleado(num_empleado);
+    if (!usuario) {
+      throw new NotFoundException(`Usuario con número de empleado ${num_empleado} no encontrado`);
+    }
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.declaracionModel.find(
+        { usuario: usuario._id },
+        { declaracion: 0 }
+      )
+        .skip(skip)
+        .limit(limit)
+        .sort({ createdAt: -1 })
+        .lean()
+        .exec(),
+      this.declaracionModel.countDocuments({ usuario: usuario._id })
+    ]);
+    return {
+      declaraciones: data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    };
+  }
 
   async generarNuevaDeclaracion(createDeclaracioneDto: CreateDeclaracioneDto) {
     try {
@@ -152,5 +194,4 @@ export class DeclaracionesService {
       throw error
     }
   }
-
 }
