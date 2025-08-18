@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { CatalogoPermisosModule } from './catalogo_permisos/catalogo_permisos.module';
 import { CatalogoRolesModule } from './catalogo_roles/catalogo_roles.module';
+import { DocumentosModule } from './documentos/documentos.module';
 
 
 @Module({
@@ -26,6 +27,7 @@ import { CatalogoRolesModule } from './catalogo_roles/catalogo_roles.module';
     UsuariosModule,
     CatalogoPermisosModule,
     CatalogoRolesModule,
+    DocumentosModule,
   ],
   controllers: [AppController],
   providers: [AppService],

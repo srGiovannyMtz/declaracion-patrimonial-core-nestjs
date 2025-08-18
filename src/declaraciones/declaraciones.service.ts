@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import * as diacritics from 'diacritics';
 import { UsuariosService } from 'src/usuarios/usuarios.service';
+import { UpdateEstatusDto } from './dto/update-estatus.dto';
 
 @Injectable()
 export class DeclaracionesService {
@@ -193,5 +194,9 @@ export class DeclaracionesService {
     } catch (error) {
       throw error
     }
+  }
+
+  async cambiarEstatus(declaracionId: string, updateDto: UpdateDeclaracioneDto, usuarioId: string) {
+    return null;
   }
 }
