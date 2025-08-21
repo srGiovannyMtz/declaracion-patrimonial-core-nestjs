@@ -1,11 +1,8 @@
 import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { addDays, format } from 'date-fns';
-import { es } from 'date-fns/locale';
 import * as puppeteer from 'puppeteer';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Types } from 'mongoose';
-import { DeclaracionesService } from 'src/declaraciones/declaraciones.service';
 import { UsuariosService } from 'src/usuarios/usuarios.service';
 import { Usuario } from 'src/usuarios/schemas/usuario.schema';
 
