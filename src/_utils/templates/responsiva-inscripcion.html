@@ -9,18 +9,25 @@
     body {
       margin: 0;
       padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    .header-img {
+      width: 100%;
+      height: 75px;
     }
 
     .main-content {
       display: flex;
       flex-direction: column;
-      margin: 1.0cm 2.0cm;
+      margin: 0.5cm 2.0cm 1.0cm 2.0cm;
     }
 
     .folio-text {
       font-size: 10pt;
       text-align: end;
       margin-bottom: 8px;
+      margin-top: 10px;
     }
 
     .titulo-text {
@@ -44,7 +51,7 @@
 
     .credenciales-text {
       font-size: 11pt;
-      margin: 0 0 1px 0 ;
+      margin: 0 0 1px 0;
       padding: 0;
     }
 
@@ -76,7 +83,10 @@
 </head>
 
 <body>
+
   <div class='main-content'>
+    <img class='header-img' src='http://localhost:3001/img/tlj_logotlajo_declaracion_encabezado.png'
+      alt='Encabezado Tlajomulco'>
     <p class="folio-text">Tlajomulco de Zúñiga, Jalisco, a [FECHA]</p>
     <p class="titulo-text">Responsiva de Credencial para el Acceso al Portal de Presentación
       de Declaración de Situación Patrimonial y de Intereses</p>
@@ -111,7 +121,8 @@
       <p style="margin: 0; padding: 0;">I. <span style="text-decoration: underline;">Declaración inicial</span>, dentro
         de los sesenta días naturales siguientes a la toma de posesión con motivo del:</p>
       <p style="margin: 0; padding: 0; padding-left: 24px">a. Ingreso al servicio público por primera vez;</p>
-      <p style="margin: 0; padding: 0; padding-left: 24px">b. Reingreso al servicio público después de sesenta días naturales de la
+      <p style="margin: 0; padding: 0; padding-left: 24px">b. Reingreso al servicio público después de sesenta días
+        naturales de la
         conclusión de su último encargo</p>
       <p style="margin: 0; padding: 0;">II. <span style="text-decoration: underline;">Declaración de modificación
           patrimonial</span>, durante el mes de mayo de cada año, y</p>
@@ -173,7 +184,7 @@
         intereses</span> en los plazos previstos y citados de Ley de General de Responsabilidades Administrativas, así
       como de
       las
-      posibles sanciones a las que se puede ser acreedor con motivo de su inobservancia, <span
+      posibles sanciones a las que se puede ser acreedor con motivo de its inobservancia, <span
         style="font-weight: 900;">recibiendo el usuario,
         contraseña y el link</span> en donde presentar su declaración de situación patrimonial y de intereses. Además de
       informarle que cuenta con la asesoría presencial en la contraloría municipal ubicada en la calle Independencia Sur
@@ -191,4 +202,5 @@
     </div>
   </div>
 </body>
+
 </html>

@@ -9,12 +9,16 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { CatalogoPermisosModule } from './catalogo_permisos/catalogo_permisos.module';
 import { CatalogoRolesModule } from './catalogo_roles/catalogo_roles.module';
 import { DocumentosModule } from './documentos/documentos.module';
-
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { join } from 'path';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true
+    }),
+    ServeStaticModule.forRoot({
+      rootPath: join(__dirname, '..', 'public'),
     }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],

@@ -1,33 +1,44 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Body, 
-  Patch, 
-  Param, 
-  Delete, 
-  Query 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Res,
+  NotFoundException
 } from '@nestjs/common';
-import { 
-  ApiTags, 
-  ApiOperation, 
-  ApiResponse, 
-  ApiBody, 
-  ApiParam, 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBody,
+  ApiParam,
   ApiQuery,
-  ApiBearerAuth 
+  ApiBearerAuth
 } from '@nestjs/swagger';
 import { UsuariosService } from './usuarios.service';
 import { CrearUsuarioDTO } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { CambiarEstadoDto } from './dto/cambiar-estado.dto';
 import { BuscarUsuariosDto } from './dto/buscar-usuarios.dto';
+import { GenerarPasswordDto } from './dto/generar-password';
+import { DocumentosService } from 'src/documentos/documentos.service';
+import { Response } from 'express';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
 @Controller('usuarios')
 export class UsuariosController {
-  constructor(private readonly usuariosService: UsuariosService) { }
+  constructor(
+    private readonly usuariosService: UsuariosService,
+    private readonly documentosService: DocumentosService
+  ) { }
 
   @Post()
   @ApiOperation({ summary: 'Crear un nuevo usuario', description: 'Crea un nuevo usuario con contraseña generada automáticamente' })
@@ -59,6 +70,38 @@ export class UsuariosController {
     return this.usuariosService.search(query);
   }
 
+  @Get('numero-empleado/:num_empleado')
+  @ApiOperation({ summary: 'Obtener usuario por número de empleado', description: 'Obtiene los detalles de un usuario por su número de empleado' })
+  @ApiResponse({ status: 200, description: 'Usuario encontrado' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'num_empleado', description: 'Número de empleado' })
+  findOneByNumEmpleado(@Param('num_empleado') num_empleado: string) {
+    return this.usuariosService.findOneByNumEmpleado(num_empleado);
+  }
+
+  @Get('descargar-responsiva/:id')
+  async descargarResponsiva(
+    @Param('id') id: string,
+    @Query('token') token: string,
+    @Res() res: Response
+  ) {
+    try {
+      if (!token) {
+        throw new NotFoundException('Token de descarga requerido');
+      }
+      const pdfBuffer = await this.documentosService.getResponsivaByToken(token);
+       res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="responsiva-inscripcion.pdf"',
+      });
+      res.send(pdfBuffer);
+
+    } catch (error) {
+      console.error('Error en descargarResponsiva:', error);
+      throw error;
+    }
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener usuario por ID', description: 'Obtiene los detalles de un usuario específico por su ID' })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })
@@ -68,13 +111,30 @@ export class UsuariosController {
     return this.usuariosService.findById(id);
   }
 
-  @Get('numero-empleado/:num_empleado')
-  @ApiOperation({ summary: 'Obtener usuario por número de empleado', description: 'Obtiene los detalles de un usuario por su número de empleado' })
-  @ApiResponse({ status: 200, description: 'Usuario encontrado' })
-  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
-  @ApiParam({ name: 'num_empleado', description: 'Número de empleado' })
-  findOneByNumEmpleado(@Param('num_empleado') num_empleado: string) {
-    return this.usuariosService.findOneByNumEmpleado(num_empleado);
+  @Patch(':id/generar-password')
+  @HttpCode(HttpStatus.OK)
+  async generarPassword(
+    @Param('id') id: string,
+    @Body() generarPasswordDto: GenerarPasswordDto
+  ) {
+    try {
+      const result = await this.usuariosService.generarNuevoPassword(id, generarPasswordDto);
+
+      const response: any = {
+        success: true,
+        usuario: result.usuario,
+        password: result.password,
+        message: 'Password generado exitosamente'
+      };
+
+      if (result.downloadToken) {
+        response.downloadUrl = `${process.env.API_URL || 'http://localhost:3001/api'}/usuarios/descargar-responsiva/${id}?token=${result.downloadToken}`;
+        response.message += '. Use el enlace para descargar la responsiva';
+      }
+      return response;
+    } catch (error) {
+      throw error;
+    }
   }
 
   @Patch(':id')

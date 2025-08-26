@@ -15,11 +15,16 @@ import { CambiarEstadoDto } from './dto/cambiar-estado.dto';
 import { BuscarUsuariosDto } from './dto/buscar-usuarios.dto';
 import { PaginationResult } from 'src/_utils/interfaces/pagination-result.interface';
 import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
+import { DocumentosService } from 'src/documentos/documentos.service';
+import { GenerarPasswordDto } from './dto/generar-password';
+import generateRandomPassword from 'src/_utils/tools/generateRandomPassword';
 
 @Injectable()
 export class UsuariosService {
   constructor(
     @InjectModel(Usuario.name) private readonly usuarioModel: Model<UsuarioDocumento>,
+    //@Inject(forwardRef(() => DocumentosService))
+    private readonly documentosService: DocumentosService,
   ) { }
 
   async create(data: CrearUsuarioDTO) {
@@ -315,5 +320,45 @@ export class UsuariosService {
     }
 
     return { passwordGenerada: plainPassword };
+  }
+
+  async generarNuevoPassword(usuario_id: string, generarPasswordDto: GenerarPasswordDto) {
+    try {
+      const { password, generarResponsiva = true } = generarPasswordDto;
+      const nuevoPassword = password ? password : generateRandomPassword();
+      const usuarioActualizado = await this.actualizarPassword(usuario_id, nuevoPassword);
+      let downloadToken: string | undefined;
+      if (generarResponsiva) {
+        const responsivaBuffer = await this.documentosService.generateResponsivaBuffer(
+          usuarioActualizado,
+          nuevoPassword
+        );
+        downloadToken = await this.documentosService.saveTemporaryResponsiva(
+          usuario_id,
+          responsivaBuffer
+        );
+      }
+      return {
+        usuario: usuarioActualizado._id,
+        password: nuevoPassword,
+        downloadToken
+      };
+    } catch (error) {
+      throw new InternalServerErrorException('Error al generar password');
+    }
+  }
+
+
+  private async actualizarPassword(usuario_id: string, password: string) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
+      usuario_id,
+      { password: hashedPassword },
+      { new: true }
+    );
+    if (!usuarioActualizado) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    return usuarioActualizado;
   }
 }
