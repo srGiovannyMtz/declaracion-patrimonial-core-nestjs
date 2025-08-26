@@ -32,12 +32,14 @@ export class DocumentosService {
       'templates',
       'responsiva-inscripcion.html'
     );
-
+    const baseUrl = process.env.APP_URL || 'http://localhost:3001';
+    const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
     const fechaFormateada = format(new Date(), 'dd/MM/yyyy');
 
     return htmlTemplate
       .replace('[FECHA]', fechaFormateada)
+      .replace('[IMAGE_URL]', imageUrl) 
       .replace('[USUARIO]', usuario.nombre.toUpperCase())
       .replace('[NUM_EMPLEADO]', usuario.num_empleado)
       .replace('[CURP]', usuario.curp)
