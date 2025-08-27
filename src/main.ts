@@ -13,9 +13,8 @@ async function bootstrap() {
     }),
   );
   app.setGlobalPrefix('api');
-
   app.enableCors({
-    origin: ['http://172.16.11.201:4017', 'http://localhost:3000'], 
+    origin: ['http://172.16.11.201:4017', 'http://localhost:3000'],
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE'],
     preflightContinue: false,
