@@ -20,6 +20,9 @@ export class CorreoElectronico {
 
 @Schema({ timestamps: false, _id: false})
 export class Telefono {
+  @Prop({example: '52-mx'})
+  ladaTelCasa: string;
+
   @Prop({ example: '5556655555' })
   casa: string;
 
