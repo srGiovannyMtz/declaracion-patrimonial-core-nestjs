@@ -3,7 +3,8 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
-  InternalServerErrorException
+  InternalServerErrorException,
+  UnauthorizedException
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
@@ -18,6 +19,7 @@ import { Usuario, UsuarioDocumento } from './schemas/usuario.schema';
 import { DocumentosService } from 'src/documentos/documentos.service';
 import { GenerarPasswordDto } from './dto/generar-password';
 import generateRandomPassword from 'src/_utils/tools/generateRandomPassword';
+import { CambiarPasswordDto } from './dto/cambiar-password.dto';
 
 @Injectable()
 export class UsuariosService {
@@ -360,5 +362,26 @@ export class UsuariosService {
       throw new NotFoundException('Usuario no encontrado');
     }
     return usuarioActualizado;
+  }
+
+  async cambiarPassword(usuario_id: string, dto: CambiarPasswordDto) {
+    const { currentPassword, newPassword } = dto;
+
+    const usuario = await this.usuarioModel.findById(usuario_id);
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, usuario.password);
+    if (!isMatch) {
+      throw new UnauthorizedException('La contraseña actual no es válida');
+    }
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    usuario.password = hashedPassword;
+    const usuarioActualizado = await usuario.save();
+
+    return {
+      usuario: usuarioActualizado._id,
+    };
   }
 }

@@ -30,6 +30,7 @@ import { BuscarUsuariosDto } from './dto/buscar-usuarios.dto';
 import { GenerarPasswordDto } from './dto/generar-password';
 import { DocumentosService } from 'src/documentos/documentos.service';
 import { Response } from 'express';
+import { CambiarPasswordDto } from './dto/cambiar-password.dto';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -40,7 +41,7 @@ export class UsuariosController {
     private readonly documentosService: DocumentosService
   ) { }
 
-  @Post()
+  @Post('crear-usuario')
   @ApiOperation({ summary: 'Crear un nuevo usuario', description: 'Crea un nuevo usuario con contraseña generada automáticamente' })
   @ApiResponse({ status: 201, description: 'Usuario creado correctamente' })
   @ApiResponse({ status: 400, description: 'Datos de entrada inválidos' })
@@ -90,7 +91,7 @@ export class UsuariosController {
         throw new NotFoundException('Token de descarga requerido');
       }
       const pdfBuffer = await this.documentosService.getResponsivaByToken(token);
-       res.set({
+      res.set({
         'Content-Type': 'application/pdf',
         'Content-Disposition': 'attachment; filename="responsiva-inscripcion.pdf"',
       });
@@ -109,6 +110,15 @@ export class UsuariosController {
   @ApiParam({ name: 'id', description: 'ID del usuario' })
   findOneById(@Param('id') id: string) {
     return this.usuariosService.findById(id);
+  }
+
+  @Get('curp/:curp')
+  @ApiOperation({ summary: 'Obtener usuario por CURP', description: 'Obtiene los detalles de un usuario específico por su CURP' })
+  @ApiResponse({ status: 200, description: 'Usuario encontrado' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'curp', description: 'CURP del usuario' })
+  findOneByCurp(@Param('curp') curp: string) {
+    return this.usuariosService.findByCurp(curp);
   }
 
   @Patch(':id/generar-password')
@@ -174,5 +184,20 @@ export class UsuariosController {
   @ApiParam({ name: 'id', description: 'ID del usuario' })
   resetPassword(@Param('id') id: string) {
     return this.usuariosService.resetPassword(id);
+  }
+
+
+  @Patch(':id/cambiar-password')
+  @HttpCode(HttpStatus.OK)
+  async cambiarPassword(
+    @Param('id') id: string,
+    @Body() cambiarPasswordDto: CambiarPasswordDto,
+  ) {
+    const result = await this.usuariosService.cambiarPassword(id, cambiarPasswordDto);
+    return {
+      success: true,
+      usuario: result.usuario,
+      message: 'Password actualizado exitosamente',
+    };
   }
 }
