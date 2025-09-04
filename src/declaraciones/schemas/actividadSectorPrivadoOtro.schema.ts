@@ -14,9 +14,6 @@ export class ActividadSectorPrivadoOtro {
   rfc: string;
 
   @Prop({ required: true })
-  empleoCargo: string;
-
-  @Prop({ required: true })
   fechaIngreso: string;
 
   @Prop({ type: () => Monto, required: true })
