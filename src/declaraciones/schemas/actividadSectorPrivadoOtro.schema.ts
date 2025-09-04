@@ -8,6 +8,9 @@ export class ActividadSectorPrivadoOtro {
   nombreEmpresaSociedadAsociacion: string;
 
   @Prop({ required: true })
+  empleoCargoComision: string;
+
+  @Prop({ required: true })
   rfc: string;
 
   @Prop({ required: true })
