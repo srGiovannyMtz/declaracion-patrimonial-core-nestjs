@@ -11,6 +11,7 @@ import { CatalogoRolesModule } from './catalogo_roles/catalogo_roles.module';
 import { DocumentosModule } from './documentos/documentos.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
+import { MailsModule } from './mails/mails.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { join } from 'path';
     CatalogoPermisosModule,
     CatalogoRolesModule,
     DocumentosModule,
+    MailsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,12 +1,19 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Headers, UnauthorizedException, Req, Res } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Headers, UnauthorizedException, Req, Res, NotFoundException, Put } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDTO } from './dto/login.dto';
 import { ConfigService } from '@nestjs/config';
+import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UsuariosService } from 'src/usuarios/usuarios.service';
+import { UpdatePasswordDto } from './dto/update-password.dto';
+import { MailsService } from 'src/mails/mails.service';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
+    private usuariosService: UsuariosService,
+    private mailService: MailsService,
     private configService: ConfigService,
   ) { }
 
@@ -35,5 +42,30 @@ export class AuthController {
     const token = cookieValue;
     const usuario = await this.authService.getUserFromToken(token);
     return usuario;
+  }
+
+  @Post('reset-password')
+  @ApiOperation({ summary: 'Resetear contraseña', description: 'Genera una nueva contraseña aleatoria para el usuario' })
+  @ApiResponse({ status: 200, description: 'Contraseña reseteada correctamente' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  @ApiParam({ name: 'id', description: 'ID del usuario' })
+  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    const { correo } = resetPasswordDto
+    const cuenta = await this.usuariosService.findByCorreo(correo)
+    if (!cuenta) throw new NotFoundException('Cuenta no encontrada')
+    const tokenResp = await this.authService.generateResetToken(resetPasswordDto.correo)
+    const { token } = tokenResp
+    const urlServer = this.configService.get<string>('NEXT_URL_SERVER_WEB')
+    const link = `${urlServer}password/recuperar/${token}`
+    return await this.mailService.sendMailResetPassword(correo, link)
+  }
+
+  @Put('update-password')
+  async updatePassword(@Body() updatePasswordDto: UpdatePasswordDto) {
+    const { password, token } = updatePasswordDto
+    const validToken = await this.authService.verifyResetToken(token)
+    if (!validToken) throw new UnauthorizedException('Token inválido');
+    const { correo } = validToken
+    return await this.usuariosService.actualizarPasswordWithEmail(correo, password)
   }
 }

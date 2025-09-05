@@ -303,6 +303,7 @@ export class UsuariosService {
     };
   }
 
+  //TODO: Revisar si es necesario
   async resetPassword(id: string): Promise<{ passwordGenerada: string }> {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('ID de usuario no válido');
@@ -350,6 +351,28 @@ export class UsuariosService {
     }
   }
 
+  async cambiarPassword(usuario_id: string, dto: CambiarPasswordDto) {
+    const { currentPassword, newPassword } = dto;
+
+    const usuario = await this.usuarioModel.findById(usuario_id);
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, usuario.password);
+    if (!isMatch) {
+      throw new UnauthorizedException('La contraseña actual no es válida');
+    }
+    //const resp = await this.actualizarPassword(usuario_id, newPassword);
+    //console.log('Usuario después de actualizar la contraseña:', resp);
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    usuario.password = hashedPassword;
+    const usuarioActualizado = await usuario.save();
+
+    return {
+      usuario: usuarioActualizado._id,
+    };
+  }
 
   private async actualizarPassword(usuario_id: string, password: string) {
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -364,24 +387,17 @@ export class UsuariosService {
     return usuarioActualizado;
   }
 
-  async cambiarPassword(usuario_id: string, dto: CambiarPasswordDto) {
-    const { currentPassword, newPassword } = dto;
-
-    const usuario = await this.usuarioModel.findById(usuario_id);
-    if (!usuario) {
+  async actualizarPasswordWithEmail(correo: string, password: string) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const usuarioActualizado = await this.usuarioModel.findOneAndUpdate(
+      { correo },
+      { password: hashedPassword },
+      { new: true }
+    );
+    if (!usuarioActualizado) {
       throw new NotFoundException('Usuario no encontrado');
     }
-
-    const isMatch = await bcrypt.compare(currentPassword, usuario.password);
-    if (!isMatch) {
-      throw new UnauthorizedException('La contraseña actual no es válida');
-    }
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    usuario.password = hashedPassword;
-    const usuarioActualizado = await usuario.save();
-
-    return {
-      usuario: usuarioActualizado._id,
-    };
+    return usuarioActualizado;
   }
+
 }

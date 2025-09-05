@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from './strategy/jwt.strategy';
 import { UsuariosModule } from 'src/usuarios/usuarios.module';
+import { MailsModule } from 'src/mails/mails.module';
 
 @Module({
    imports: [
@@ -12,6 +13,7 @@ import { UsuariosModule } from 'src/usuarios/usuarios.module';
       secret: 'cisco123',
       signOptions: { expiresIn: '1d' },
     }),
+    MailsModule,
     PassportModule,
     UsuariosModule
   ],

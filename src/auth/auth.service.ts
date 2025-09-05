@@ -66,4 +66,18 @@ export class AuthService {
       throw error
     }
   }
+
+  async generateResetToken(correo: string) {
+    const token = this.jwtService.sign({ correo }, { expiresIn: '1h' });
+    return { token: token };
+  }
+
+  async verifyResetToken(token: string) {
+    try {
+      const decoded = this.jwtService.verify(token);
+      return decoded;
+    } catch (error) {
+      return false;
+    }
+  }
 }

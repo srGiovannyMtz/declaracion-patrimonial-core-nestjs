@@ -31,6 +31,7 @@ import { GenerarPasswordDto } from './dto/generar-password';
 import { DocumentosService } from 'src/documentos/documentos.service';
 import { Response } from 'express';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
+import { ConfigService } from '@nestjs/config';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -38,7 +39,8 @@ import { CambiarPasswordDto } from './dto/cambiar-password.dto';
 export class UsuariosController {
   constructor(
     private readonly usuariosService: UsuariosService,
-    private readonly documentosService: DocumentosService
+    private readonly documentosService: DocumentosService,
+    private configService: ConfigService,
   ) { }
 
   @Post('crear-usuario')
@@ -177,16 +179,6 @@ export class UsuariosController {
     return this.usuariosService.remove(id);
   }
 
-  @Post(':id/reset-password')
-  @ApiOperation({ summary: 'Resetear contraseña', description: 'Genera una nueva contraseña aleatoria para el usuario' })
-  @ApiResponse({ status: 200, description: 'Contraseña reseteada correctamente' })
-  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
-  @ApiParam({ name: 'id', description: 'ID del usuario' })
-  resetPassword(@Param('id') id: string) {
-    return this.usuariosService.resetPassword(id);
-  }
-
-
   @Patch(':id/cambiar-password')
   @HttpCode(HttpStatus.OK)
   async cambiarPassword(
@@ -200,4 +192,5 @@ export class UsuariosController {
       message: 'Password actualizado exitosamente',
     };
   }
+
 }
