@@ -39,4 +39,10 @@ export class DeclaracionesController {
   findAllByUsuarioPaginated(@Param('num_empleado') num_empleado: string, @Query('page') page: number = 1, @Query('limit') limit: number = 10) {
     return this.declaracionesService.findAllByNumEmpleadoPaginated(num_empleado, page, limit);
   }
+
+
+  @Get('resumen/usuario/:num_empleado')
+  resumenUsuario(@Param('num_empleado') num_empleado: string) {
+    return this.declaracionesService.getResumenDeclaraciones(num_empleado);
+  }
 }

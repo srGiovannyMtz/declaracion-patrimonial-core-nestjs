@@ -9,7 +9,6 @@ import { InjectModel } from '@nestjs/mongoose';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import * as diacritics from 'diacritics';
 import { UsuariosService } from 'src/usuarios/usuarios.service';
-import { UpdateEstatusDto } from './dto/update-estatus.dto';
 
 @Injectable()
 export class DeclaracionesService {
@@ -26,9 +25,9 @@ export class DeclaracionesService {
 
     return this.declaracionModel.find(
       { usuario: new Types.ObjectId(usuarioId) },
-      { declaracion: 0 } // Excluye el campo declaracion
+      { declaracion: 0 }
     )
-      .sort({ createdAt: -1 }) // Ordena por fecha descendente
+      .sort({ createdAt: -1 })
       .lean()
       .exec();
   }
@@ -198,5 +197,28 @@ export class DeclaracionesService {
 
   async cambiarEstatus(declaracionId: string, updateDto: UpdateDeclaracioneDto, usuarioId: string) {
     return null;
+  }
+
+  async getResumenDeclaraciones(num_empleado: string) {
+    if (!num_empleado) { throw new BadRequestException('Número de empleado no válido')}
+    const usuario = await this.usuarioService.findOneByNumEmpleado(num_empleado);
+    if (!usuario) { throw new NotFoundException(`Usuario con número de empleado ${num_empleado} no encontrado`) }
+    const declaraciones = await this.declaracionModel.find({ usuario: usuario._id }).lean();
+
+    if (!declaraciones || declaraciones.length === 0) {
+      return {
+        total: 0,
+        concluidas: 0,
+        porcentaje: 0,
+      }
+    }
+
+    const concluidas = declaraciones.filter((d) => d.estatusDeclaracion === EstatusDeclaracionEnum.CONCLUIDA).length;
+    const porcentaje = Math.round((concluidas / declaraciones.length) * 100)
+    return {
+      total: declaraciones.length,
+      concluidas,
+      porcentaje,
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Headers, UnauthorizedException, Req, Res, NotFoundException, Put } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, UnauthorizedException, Req, Res, NotFoundException, Put } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDTO } from './dto/login.dto';
 import { ConfigService } from '@nestjs/config';
@@ -23,7 +23,6 @@ export class AuthController {
     return res.status(200).json(resp);
   }
 
-
   @Get('v1/verify-token')
   async verifyAndGetTokenContent(@Headers('authorization') authorizationHeader: string) {
     if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) { throw new UnauthorizedException('Token no encontrado') }
@@ -32,7 +31,6 @@ export class AuthController {
     const usuario = await this.authService.getUserFromToken(token);
     return usuario;
   }
-
 
   @Get('v2/verify-token')
   async verifyTokenByCookie(@Req() req): Promise<any> {
