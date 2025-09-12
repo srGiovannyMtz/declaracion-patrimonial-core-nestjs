@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import * as cookieParser from 'cookie-parser';
+import { AuditoriaInterceptor } from './auditorias/auditorias.interceptor';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -13,6 +14,7 @@ async function bootstrap() {
     }),
   );
   app.setGlobalPrefix('api');
+  app.useGlobalInterceptors(app.get(AuditoriaInterceptor));
   app.enableCors({
     origin: ['http://172.16.11.201:4017', 'http://localhost:3000'],
     credentials: true,
