@@ -9,7 +9,7 @@ export type DeclaracionDocumento = Declaracion & Document;
 @Schema({ timestamps: true })
 export class Declaracion {
 
-    @Prop({ type: Types.ObjectId, ref: 'usuarios', required: true })
+    @Prop({ type: Types.ObjectId, ref: 'Usuario', required: true })
     usuario: Types.ObjectId;
     
     @Prop({ required: false, type: MetadataSchema })

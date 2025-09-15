@@ -200,7 +200,7 @@ export class DeclaracionesService {
   }
 
   async getResumenDeclaraciones(num_empleado: string) {
-    if (!num_empleado) { throw new BadRequestException('Número de empleado no válido')}
+    if (!num_empleado) { throw new BadRequestException('Número de empleado no válido') }
     const usuario = await this.usuarioService.findOneByNumEmpleado(num_empleado);
     if (!usuario) { throw new NotFoundException(`Usuario con número de empleado ${num_empleado} no encontrado`) }
     const declaraciones = await this.declaracionModel.find({ usuario: usuario._id }).lean();
@@ -219,6 +219,98 @@ export class DeclaracionesService {
       total: declaraciones.length,
       concluidas,
       porcentaje,
+    };
+  }
+  async filtrarDeclaracionesAvanzado(filtros: any, page = 1, limit = 10) {
+    const query: any = {};
+
+    // 🔎 Búsqueda por número de empleado
+    if (filtros.num_empleado) {
+      const usuario = await this.usuarioService.findOneByNumEmpleado(filtros.num_empleado);
+      if (usuario) {
+        query.usuario = usuario._id;
+      } else {
+        return { data: [], total: 0, page, totalPages: 0, limit };
+      }
+    }
+
+    // 🔎 Nombre (regex insensible a acentos y mayúsculas)
+    if (filtros.nombre) {
+      const regex = new RegExp(diacritics.remove(filtros.nombre), "i");
+      const usuarios = await this.usuarioService.findByName(regex);
+
+      if (!usuarios.length) {
+        return { data: [], total: 0, page, totalPages: 0, limit };
+      }
+
+      query.usuario = { $in: usuarios.map((u) => u._id) };
+    }
+
+    // 🔎 Dependencia
+    if (filtros.dependencia) {
+      const usuarios = await this.usuarioService.findByDependencia(filtros.dependencia);
+
+      if (!usuarios.length) {
+        return { data: [], total: 0, page, totalPages: 0, limit };
+      }
+
+      query.usuario = { $in: usuarios.map((u) => u._id) };
+    }
+
+    // 🔎 Grupo (true = grupo 1, false = grupo 2)
+    if (filtros.grupos && filtros.grupos.length > 0) {
+      const grupos: boolean[] = [];
+      if (filtros.grupos.includes("1")) grupos.push(true);
+      if (filtros.grupos.includes("2")) grupos.push(false);
+
+      if (grupos.length === 0) {
+        return { data: [], total: 0, page, totalPages: 0, limit };
+      }
+
+      query["metadata.declaracionCompleta"] = { $in: grupos };
+    }
+
+    // 🔎 Tipo de Declaración
+    if (filtros.tipos && filtros.tipos.length > 0) {
+      query["metadata.tipo"] = { $in: filtros.tipos };
+    }
+
+    // 🔎 Año
+    if (filtros.year) {
+      query.year = filtros.year;
+    }
+
+    // 🔎 Fechas (rango por createdAt)
+    if (filtros.fechaInicio || filtros.fechaFin) {
+      query.createdAt = {};
+      if (filtros.fechaInicio) {
+        query.createdAt.$gte = new Date(filtros.fechaInicio);
+      }
+      if (filtros.fechaFin) {
+        query.createdAt.$lte = new Date(filtros.fechaFin);
+      }
+    }
+
+    // 🔎 Ejecutar consulta
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.declaracionModel
+        .find(query, { declaracion: 0 })
+        .populate("usuario", "num_empleado nombre dependencia")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean()
+        .exec(),
+      this.declaracionModel.countDocuments(query),
+    ]);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
     };
   }
 }

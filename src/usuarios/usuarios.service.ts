@@ -396,4 +396,16 @@ export class UsuariosService {
     return usuarioActualizado;
   }
 
+  async findByName(nombre: string | RegExp) {
+    return this.usuarioModel.find({
+      nombre: { $regex: nombre }
+    });
+  }
+
+  async findByDependencia(dependencia: string | RegExp) {
+    return this.usuarioModel.find({
+      dependencia: { $regex: dependencia }
+    });
+  }
+
 }

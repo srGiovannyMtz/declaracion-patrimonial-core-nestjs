@@ -7,6 +7,7 @@ import { Permissions } from 'src/auth/decorators/permissions.decorator';
 import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/roles.guard';
 import { PermissionsGuard } from 'src/auth/guard/permissions.guard';
+import { FilterDeclaracionesDto } from './dto/filtro-declaracion.dto';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -40,9 +41,14 @@ export class DeclaracionesController {
     return this.declaracionesService.findAllByNumEmpleadoPaginated(num_empleado, page, limit);
   }
 
-
   @Get('resumen/usuario/:num_empleado')
   resumenUsuario(@Param('num_empleado') num_empleado: string) {
     return this.declaracionesService.getResumenDeclaraciones(num_empleado);
+  }
+
+  @Post("filtrar")
+  async filtrar(@Body() filtros: FilterDeclaracionesDto) {
+    const { page = 1, limit = 10, ...rest } = filtros;
+    return this.declaracionesService.filtrarDeclaracionesAvanzado(rest, page, limit);
   }
 }
