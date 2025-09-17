@@ -8,6 +8,9 @@ import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/roles.guard';
 import { PermissionsGuard } from 'src/auth/guard/permissions.guard';
 import { FilterDeclaracionesDto } from './dto/filtro-declaracion.dto';
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { FinalizarDeclaracionDto } from './dto/finalizar-declaracion.dto';
+import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -51,4 +54,58 @@ export class DeclaracionesController {
     const { page = 1, limit = 10, ...rest } = filtros;
     return this.declaracionesService.filtrarDeclaracionesAvanzado(rest, page, limit);
   }
+
+  @Patch('finalizar')
+  @ApiOperation({ summary: 'Finalizar o cambiar estatus de una declaración' })
+  @ApiResponse({
+    status: 200,
+    description: 'Declaración finalizada exitosamente'
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Solicitud inválida o transición de estatus no permitida'
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Declaración no encontrada'
+  })
+  async finalizarDeclaracion(
+    @Body() finalizarDto: FinalizarDeclaracionDto
+  ) {
+    try {
+      const resultado = await this.declaracionesService.finalizarDeclaracion(finalizarDto);
+
+      return {
+        success: true,
+        message: 'Declaración actualizada exitosamente',
+        data: resultado
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  @Patch('reabrir/:id')
+  @ApiOperation({ summary: 'Reabrir una declaración concluida' })
+  async reabrirDeclaracion(
+    @Param('id') declaracionId: string,
+    @Body('usuarioId') usuarioId?: string
+  ) {
+    try {
+      const resultado = await this.declaracionesService.finalizarDeclaracion({
+        declaracionId,
+        nuevoEstatus: EstatusDeclaracionEnum.ABIERTA,
+        usuarioId
+      });
+
+      return {
+        success: true,
+        message: 'Declaración reabierta exitosamente',
+        data: resultado
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+  
 }

@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import * as diacritics from 'diacritics';
 import { UsuariosService } from 'src/usuarios/usuarios.service';
+import { FinalizarDeclaracionDto } from './dto/finalizar-declaracion.dto';
 
 @Injectable()
 export class DeclaracionesService {
@@ -224,7 +225,6 @@ export class DeclaracionesService {
   async filtrarDeclaracionesAvanzado(filtros: any, page = 1, limit = 10) {
     const query: any = {};
 
-    // 🔎 Búsqueda por número de empleado
     if (filtros.num_empleado) {
       const usuario = await this.usuarioService.findOneByNumEmpleado(filtros.num_empleado);
       if (usuario) {
@@ -234,7 +234,6 @@ export class DeclaracionesService {
       }
     }
 
-    // 🔎 Nombre (regex insensible a acentos y mayúsculas)
     if (filtros.nombre) {
       const regex = new RegExp(diacritics.remove(filtros.nombre), "i");
       const usuarios = await this.usuarioService.findByName(regex);
@@ -246,7 +245,6 @@ export class DeclaracionesService {
       query.usuario = { $in: usuarios.map((u) => u._id) };
     }
 
-    // 🔎 Dependencia
     if (filtros.dependencia) {
       const usuarios = await this.usuarioService.findByDependencia(filtros.dependencia);
 
@@ -257,7 +255,6 @@ export class DeclaracionesService {
       query.usuario = { $in: usuarios.map((u) => u._id) };
     }
 
-    // 🔎 Grupo (true = grupo 1, false = grupo 2)
     if (filtros.grupos && filtros.grupos.length > 0) {
       const grupos: boolean[] = [];
       if (filtros.grupos.includes("1")) grupos.push(true);
@@ -270,17 +267,14 @@ export class DeclaracionesService {
       query["metadata.declaracionCompleta"] = { $in: grupos };
     }
 
-    // 🔎 Tipo de Declaración
     if (filtros.tipos && filtros.tipos.length > 0) {
       query["metadata.tipo"] = { $in: filtros.tipos };
     }
 
-    // 🔎 Año
     if (filtros.year) {
       query.year = filtros.year;
     }
 
-    // 🔎 Fechas (rango por createdAt)
     if (filtros.fechaInicio || filtros.fechaFin) {
       query.createdAt = {};
       if (filtros.fechaInicio) {
@@ -291,7 +285,7 @@ export class DeclaracionesService {
       }
     }
 
-    // 🔎 Ejecutar consulta
+    console.log(query)
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
       this.declaracionModel
@@ -304,7 +298,7 @@ export class DeclaracionesService {
         .exec(),
       this.declaracionModel.countDocuments(query),
     ]);
-
+    console.log(data)
     return {
       data,
       total,
@@ -312,5 +306,75 @@ export class DeclaracionesService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  async finalizarDeclaracion(finalizarDto: FinalizarDeclaracionDto): Promise<DeclaracionDocumento> {
+    try {
+      const { declaracionId, nuevoEstatus, usuarioId } = finalizarDto;
+      if (!Types.ObjectId.isValid(declaracionId)) {
+        throw new BadRequestException('ID de declaración no válido');
+      }
+      const declaracionObjectId = new Types.ObjectId(declaracionId);
+      const declaracionExistente = await this.declaracionModel
+        .findById(declaracionObjectId)
+        .exec();
+      if (!declaracionExistente) {
+        throw new NotFoundException('Declaración no encontrada');
+      }
+      this.validarTransicionEstatus(declaracionExistente.estatusDeclaracion, nuevoEstatus);
+      const updateData: any = {
+        estatusDeclaracion: nuevoEstatus,
+        'metadata.actualizacion': new Date()
+      };
+
+      if (nuevoEstatus === EstatusDeclaracionEnum.CONCLUIDA) {
+        updateData.finalizedAt = new Date();
+      } else if (nuevoEstatus === EstatusDeclaracionEnum.ABIERTA) {
+        updateData.finalizedAt = null;
+      }
+      const declaracionActualizada = await this.declaracionModel
+        .findByIdAndUpdate(
+          declaracionObjectId,
+          { $set: updateData },
+          { new: true, runValidators: true }
+        )
+        .populate('usuario', 'num_empleado nombre')
+        .exec();
+
+      if (!declaracionActualizada) {
+        throw new NotFoundException('Error al actualizar la declaración');
+      }
+      return declaracionActualizada;
+    } catch (error) {
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      console.error('Error al finalizar declaración:', error);
+      throw new HttpException(
+        'Error interno al finalizar la declaración',
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  // Método auxiliar para validar transiciones de estatus
+  private validarTransicionEstatus(estatusActual: EstatusDeclaracionEnum, nuevoEstatus: EstatusDeclaracionEnum): void {
+    const transicionesPermitidas = {
+      [EstatusDeclaracionEnum.ABIERTA]: [EstatusDeclaracionEnum.CONCLUIDA, EstatusDeclaracionEnum.CANCELADA],
+      [EstatusDeclaracionEnum.CONCLUIDA]: [EstatusDeclaracionEnum.ABIERTA],
+      [EstatusDeclaracionEnum.CANCELADA]: [EstatusDeclaracionEnum.ABIERTA]
+    };
+
+    if (!transicionesPermitidas[estatusActual]?.includes(nuevoEstatus)) {
+      throw new BadRequestException(
+        `Transición de estatus no permitida: ${estatusActual} -> ${nuevoEstatus}`
+      );
+    }
+  }
+
+  // Método adicional para obtener el historial de cambios de estatus
+  async obtenerHistorialEstatus(declaracionId: string): Promise<any> {
+    // Implementación opcional para tracking de cambios
+    return [];
   }
 }
