@@ -1,42 +1,44 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, FilterQuery, Query, Types, UpdateQuery } from 'mongoose';
+import { Document, FilterQuery, UpdateQuery, Types } from 'mongoose';
 import { Metadata, MetadataSchema } from './metadata.schema';
 import { DeclaracionAnswer, DeclaracionAnswerSchema } from './declaracionAnswer.schema';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
 
-export type DeclaracionDocumento = Declaracion & Document;
+export type DeclaracionDocumento = Declaracion & Document & {
+  _id: Types.ObjectId; // 🔥 tipamos _id para que TS lo reconozca
+};
 
 @Schema({ timestamps: true })
 export class Declaracion {
+  @Prop({ type: Types.ObjectId, ref: 'Usuario', required: true })
+  usuario: Types.ObjectId;
 
-    @Prop({ type: Types.ObjectId, ref: 'Usuario', required: true })
-    usuario: Types.ObjectId;
-    
-    @Prop({ required: false, type: MetadataSchema })
-    metadata: Metadata;
+  @Prop({ required: false, type: MetadataSchema })
+  metadata: Metadata;
 
-    @Prop({ type: DeclaracionAnswerSchema })
-    declaracion: DeclaracionAnswer;
+  @Prop({ type: DeclaracionAnswerSchema })
+  declaracion: DeclaracionAnswer;
 
-    @Prop({ required: false })
-    finalizedAt: Date;
+  @Prop({ required: false })
+  finalizedAt: Date;
 
-    @Prop({ required: true, enum: EstatusDeclaracionEnum })
-    estatusDeclaracion: EstatusDeclaracionEnum;
+  @Prop({ required: true, enum: EstatusDeclaracionEnum })
+  estatusDeclaracion: EstatusDeclaracionEnum;
 
-    @Prop({ required: true })
-    year: number;
+  @Prop({ required: true })
+  year: number;
 
-    @Prop({ default: true })
-    transparencia: boolean;
+  @Prop({ default: true })
+  transparencia: boolean;
 }
 
 export const DeclaracionSchema = SchemaFactory.createForClass(Declaracion);
 
+// pre-hook para updateOne
 DeclaracionSchema.pre('updateOne', function (this: FilterQuery<DeclaracionDocumento>, next: any) {
-    const update: UpdateQuery<DeclaracionDocumento> = this.getUpdate();
-    update.$set = update.$set || {};
-    update.$set.updatedAt = new Date();
-    update.$set['metadata.actualizacion'] = new Date();
-    next();
+  const update: UpdateQuery<DeclaracionDocumento> = this.getUpdate();
+  update.$set = update.$set || {};
+  update.$set.updatedAt = new Date();
+  update.$set['metadata.actualizacion'] = new Date();
+  next();
 });

@@ -1,24 +1,27 @@
-import { forwardRef, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { format } from 'date-fns';
 import puppeteer from 'puppeteer';
 import { Usuario } from 'src/usuarios/schemas/usuario.schema';
-import { UsuariosService } from 'src/usuarios/usuarios.service';
 import * as fs from 'fs';
 import * as path from 'path';
 import TemporaryDocument from 'src/_utils/interfaces/temporaryStorage';
 import * as crypto from 'crypto';
+import { Declaracion, DeclaracionDocumento } from 'src/declaraciones/schemas/declaracion.schema';
 
 @Injectable()
 export class DocumentosService {
   private temporaryStorage: Map<string, TemporaryDocument> = new Map();
   constructor() { }
 
+  // ============================================
+  // 🚀 PDF RESPONSIVA (lo que ya tenías)
+  // ============================================
   async generateResponsivaBuffer(usuario: Usuario, password: string): Promise<Buffer> {
     try {
       const htmlContent = await this.renderTemplate(usuario, password);
-      return await this.generatePdf(htmlContent);
+      return await this.generatePdf(htmlContent, 'legal');
     } catch (error) {
-      throw new InternalServerErrorException('Error al generar el documento');
+      throw new InternalServerErrorException('Error al generar la responsiva');
     }
   }
 
@@ -39,33 +42,78 @@ export class DocumentosService {
 
     return htmlTemplate
       .replace('[FECHA]', fechaFormateada)
-      .replace('[IMAGE_URL]', imageUrl) 
+      .replace('[IMAGE_URL]', imageUrl)
       .replace('[USUARIO]', usuario.nombre.toUpperCase())
       .replace('[NUM_EMPLEADO]', usuario.num_empleado)
       .replace('[CURP]', usuario.curp)
       .replace('[PASSWORD]', password);
   }
 
-  private async generatePdf(htmlContent: string): Promise<Buffer> {
+
+  async generateAcuseDeclaracionBuffer(declaracion: DeclaracionDocumento, usuarioNombre: string): Promise<Buffer> {
+    try {
+      const folio = declaracion._id.toString();
+      const htmlContent = await this.renderAcuseTemplate(declaracion, usuarioNombre, folio);
+      return await this.generatePdf(htmlContent, 'letter');
+    } catch (error) {
+      throw new InternalServerErrorException('Error al generar el acuse de declaración');
+    }
+  }
+
+  private async renderAcuseTemplate(
+    declaracion: Declaracion,
+    usuarioNombre: string,
+    folio: string
+  ): Promise<string> {
+    const htmlFilePath = path.join(
+      __dirname,
+      '..',
+      '..',
+      'src',
+      '_utils',
+      'templates',
+      'comprobante.html'
+    );
+    const baseUrl = process.env.APP_URL || 'http://localhost:3001';
+    const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
+    const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
+
+    const fechaActual = format(new Date(), 'dd/MM/yyyy');
+    const year = new Date().getFullYear();
+
+    return htmlTemplate
+      .replace(/\[IMAGE_URL\]/g, imageUrl)
+      .replace(/\[FOLIO\]/g, folio)
+      .replace(/\[FECHA_ACTUAL\]/g, fechaActual)
+      .replace(/\[USUARIO\]/g, usuarioNombre.toUpperCase())
+      .replace(/\[TIPO_DECLARACIÓN\]/g, declaracion.metadata?.tipo || 'N/A')
+      .replace(/\[YEAR\]/g, year.toString())
+      .replace(/\[TOKEN\]/g, crypto.randomBytes(16).toString('hex'));
+  }
+
+  // ============================================
+  // 🚀 GENERIC PDF GENERATOR
+  // ============================================
+  private async generatePdf(htmlContent: string, formatType: 'legal' | 'letter'): Promise<Buffer> {
     const browser = await puppeteer.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
 
     try {
       const page = await browser.newPage();
-      await page.setContent(htmlContent);
+      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
 
       const pdfBuffer = await page.pdf({
-        format: 'legal',
+        format: formatType,
         printBackground: true,
         margin: {
-          top: '0',  
+          top: '0',
           right: '0',
           bottom: '0',
-          left: '0'
+          left: '0',
         },
-        preferCSSPageSize: true
+        preferCSSPageSize: true,
       });
 
       return pdfBuffer;
@@ -74,6 +122,9 @@ export class DocumentosService {
     }
   }
 
+  // ============================================
+  // 🚀 STORAGE TEMPORAL PARA RESPONSIVA
+  // ============================================
   async saveTemporaryResponsiva(usuarioId: string, buffer: Buffer): Promise<string> {
     const token = crypto.randomBytes(16).toString('hex');
     const timestamp = Date.now();
@@ -81,7 +132,7 @@ export class DocumentosService {
     this.temporaryStorage.set(token, {
       buffer,
       timestamp,
-      usuarioId
+      usuarioId,
     });
     return token;
   }
@@ -95,6 +146,24 @@ export class DocumentosService {
     return stored.buffer;
   }
 
+  // ============================================
+  // 🚀 STORAGE TEMPORAL PARA ACUSE
+  // ============================================
+  async saveTemporaryAcuse(declaracionId: string, buffer: Buffer): Promise<string> {
+    const token = crypto.randomBytes(16).toString('hex');
+    const timestamp = Date.now();
+
+    this.temporaryStorage.set(token, {
+      buffer,
+      timestamp,
+      usuarioId: declaracionId,
+    });
+    return token;
+  }
+
+  // ============================================
+  // 🚀 LIMPIEZA AUTOMÁTICA
+  // ============================================
   private cleanExpiredDocuments(): void {
     const now = Date.now();
     const oneHour = 3600000;
@@ -108,7 +177,7 @@ export class DocumentosService {
     }
 
     if (deletedCount > 0) {
+      // Aquí podrías loggear si quieres
     }
   }
-
 }

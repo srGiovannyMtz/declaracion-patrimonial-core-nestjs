@@ -361,7 +361,6 @@ export class UsuariosService {
       throw new UnauthorizedException('La contraseña actual no es válida');
     }
     //const resp = await this.actualizarPassword(usuario_id, newPassword);
-    //console.log('Usuario después de actualizar la contraseña:', resp);
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     usuario.password = hashedPassword;
     const usuarioActualizado = await usuario.save();
