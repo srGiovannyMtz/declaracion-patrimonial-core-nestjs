@@ -21,7 +21,7 @@ class ApoyoItem {
   tipoPersona: string;
 
   @Prop({ type: () => BeneficiariosPrograma, required: true })
-  BeneficiariosPrograma: BeneficiariosPrograma;
+  beneficiarioPrograma: BeneficiariosPrograma;
 
   @Prop({ required: true })
   nombrePrograma: string;
