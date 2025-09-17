@@ -186,13 +186,13 @@ export class DeclaracionesService {
     }
   }
 
-  async findById(id: string | Types.ObjectId) {
+  async findById(id: string | Types.ObjectId): Promise<DeclaracionDocumento | null>{
     try {
-      const idTmp = new Types.ObjectId(id)
-      const resp = await this.declaracionModel.findById(idTmp).exec()
+      const idTmp = new Types.ObjectId(id);
+      const resp = await this.declaracionModel.findById(idTmp).exec();
       return resp
     } catch (error) {
-      throw error
+      throw error;
     }
   }
 
@@ -284,8 +284,6 @@ export class DeclaracionesService {
         query.createdAt.$lte = new Date(filtros.fechaFin);
       }
     }
-
-    console.log(query)
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
       this.declaracionModel
@@ -298,7 +296,6 @@ export class DeclaracionesService {
         .exec(),
       this.declaracionModel.countDocuments(query),
     ]);
-    console.log(data)
     return {
       data,
       total,

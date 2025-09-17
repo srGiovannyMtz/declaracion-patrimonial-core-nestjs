@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, Res, NotFoundException } from '@nestjs/common';
 import { DeclaracionesService } from './declaraciones.service';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
@@ -11,10 +11,18 @@ import { FilterDeclaracionesDto } from './dto/filtro-declaracion.dto';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { FinalizarDeclaracionDto } from './dto/finalizar-declaracion.dto';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
+import { DocumentosService } from 'src/documentos/documentos.service';
+import { Response } from 'express';
+import { UsuariosService } from 'src/usuarios/usuarios.service';
+import { DeclaracionDocumento } from './schemas/declaracion.schema';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
-  constructor(private readonly declaracionesService: DeclaracionesService) { }
+  constructor(
+    private readonly declaracionesService: DeclaracionesService,
+    private readonly documentosService: DocumentosService,
+    private readonly usuariosService: UsuariosService
+  ) { }
 
   @Get('/filtro')
   @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
@@ -107,5 +115,24 @@ export class DeclaracionesController {
       throw error;
     }
   }
-  
+
+  @Get(':declaracionId/descargar-acuse/:usuarioId')
+  async descargarAcuse(
+    @Param('declaracionId') declaracionId: string,
+    @Param('usuarioId') usuarioId: string,
+    @Res() res: Response
+  ) {
+    const declaracion = await this.declaracionesService.findById(declaracionId) as DeclaracionDocumento;
+    const usuario = await this.usuariosService.findById(usuarioId);
+    if (!declaracion || !usuario) {
+      throw new NotFoundException('Declaración o usuario no encontrados');
+    }
+    const pdfBuffer = await this.documentosService.generateAcuseDeclaracionBuffer(declaracion, usuario.nombre);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="acuse-declaracion-${declaracion._id}.pdf"`,
+    });
+    res.send(pdfBuffer);
+  }
+
 }
