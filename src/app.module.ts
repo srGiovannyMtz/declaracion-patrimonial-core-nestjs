@@ -20,9 +20,11 @@ import { MediaModule } from './media/media.module';
     ConfigModule.forRoot({
       isGlobal: true
     }),
-    ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'public'),
-    }),
+    ServeStaticModule.forRoot(
+      {
+        rootPath: join(__dirname, '..', 'public'),
+      }
+    ),
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
