@@ -7,15 +7,15 @@ import * as path from 'path';
 import TemporaryDocument from 'src/_utils/interfaces/temporaryStorage';
 import * as crypto from 'crypto';
 import { Declaracion, DeclaracionDocumento } from 'src/declaraciones/schemas/declaracion.schema';
+import { MediaService } from 'src/media/media.service';
+import { CreateMediaDto } from 'src/media/dto/create-media.dto';
+import { Media } from 'src/media/schemas/media.schema';
 
 @Injectable()
 export class DocumentosService {
   private temporaryStorage: Map<string, TemporaryDocument> = new Map();
   constructor() { }
 
-  // ============================================
-  // 🚀 PDF RESPONSIVA (lo que ya tenías)
-  // ============================================
   async generateResponsivaBuffer(usuario: Usuario, password: string): Promise<Buffer> {
     try {
       const htmlContent = await this.renderTemplate(usuario, password);
@@ -91,9 +91,6 @@ export class DocumentosService {
       .replace(/\[TOKEN\]/g, crypto.randomBytes(16).toString('hex'));
   }
 
-  // ============================================
-  // 🚀 GENERIC PDF GENERATOR
-  // ============================================
   private async generatePdf(htmlContent: string, formatType: 'legal' | 'letter'): Promise<Buffer> {
     const browser = await puppeteer.launch({
       headless: true,
@@ -122,9 +119,6 @@ export class DocumentosService {
     }
   }
 
-  // ============================================
-  // 🚀 STORAGE TEMPORAL PARA RESPONSIVA
-  // ============================================
   async saveTemporaryResponsiva(usuarioId: string, buffer: Buffer): Promise<string> {
     const token = crypto.randomBytes(16).toString('hex');
     const timestamp = Date.now();
@@ -146,9 +140,6 @@ export class DocumentosService {
     return stored.buffer;
   }
 
-  // ============================================
-  // 🚀 STORAGE TEMPORAL PARA ACUSE
-  // ============================================
   async saveTemporaryAcuse(declaracionId: string, buffer: Buffer): Promise<string> {
     const token = crypto.randomBytes(16).toString('hex');
     const timestamp = Date.now();
@@ -161,9 +152,6 @@ export class DocumentosService {
     return token;
   }
 
-  // ============================================
-  // 🚀 LIMPIEZA AUTOMÁTICA
-  // ============================================
   private cleanExpiredDocuments(): void {
     const now = Date.now();
     const oneHour = 3600000;
@@ -177,7 +165,6 @@ export class DocumentosService {
     }
 
     if (deletedCount > 0) {
-      // Aquí podrías loggear si quieres
     }
   }
 }
