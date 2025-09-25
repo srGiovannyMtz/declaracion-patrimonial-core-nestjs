@@ -35,7 +35,7 @@ export class DocumentosService {
       'templates',
       'responsiva-inscripcion.html'
     );
-    const baseUrl = process.env.APP_URL || 'http://172.16.11.201:3017';
+    const baseUrl = process.env.APP_URL || 'http://localhost:3001';
     const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
     const fechaFormateada = format(new Date(), 'dd/MM/yyyy');
@@ -74,7 +74,7 @@ export class DocumentosService {
       'templates',
       'comprobante.html'
     );
-    const baseUrl = process.env.APP_URL || 'http://172.16.11.201:4017';
+    const baseUrl = process.env.APP_URL || 'http://localhost:3001';
     const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
 

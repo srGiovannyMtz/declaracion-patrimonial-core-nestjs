@@ -120,13 +120,9 @@ export class MediaController {
       }),
     )
     file: Express.Multer.File,
-    @Body() body: any, // Cambiar a any para recibir los datos crudos
+    @Body() body: any,
     @Req() req: Request,
   ) {
-    console.log('Received body:', body);
-    console.log('Received file:', file);
-
-    // Crear el DTO manualmente desde el body
     const createMediaDto: CreateMediaDto = {
       usuarioId: body.usuarioId,
       associatedId: body.associatedId || undefined,
@@ -134,7 +130,6 @@ export class MediaController {
       description: body.description || undefined,
     };
 
-    // Validar manualmente
     if (!createMediaDto.usuarioId) {
       throw new BadRequestException('El usuarioId es requerido');
     }

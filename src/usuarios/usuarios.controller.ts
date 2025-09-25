@@ -140,7 +140,7 @@ export class UsuariosController {
       };
 
       if (result.downloadToken) {
-        response.downloadUrl = `${process.env.API_URL || 'http://172.16.11.201:4017'}/api/usuarios/descargar-responsiva/${id}?token=${result.downloadToken}`;
+        response.downloadUrl = `${process.env.API_URL || 'http://localhost:3001'}/api/usuarios/descargar-responsiva/${id}?token=${result.downloadToken}`;
         response.message += '. Use el enlace para descargar la responsiva';
       }
       return response;
