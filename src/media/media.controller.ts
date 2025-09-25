@@ -1,12 +1,12 @@
 // src/media/media.controller.ts
-import { 
-  Controller, 
-  Post, 
-  Get, 
-  Delete, 
-  Param, 
-  Body, 
-  UseInterceptors, 
+import {
+  Controller,
+  Post,
+  Get,
+  Delete,
+  Param,
+  Body,
+  UseInterceptors,
   UploadedFile,
   StreamableFile,
   Res,
@@ -16,6 +16,7 @@ import {
   FileTypeValidator,
   HttpStatus,
   Req,
+  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response, Request } from 'express';
@@ -33,6 +34,7 @@ import {
   ApiBearerAuth,
   ApiProperty,
 } from '@nestjs/swagger';
+import { create } from 'domain';
 
 class UploadSimpleDto {
   @ApiProperty({
@@ -47,7 +49,7 @@ class UploadSimpleDto {
 @ApiBearerAuth()
 @Controller('media')
 export class MediaController {
-  constructor(private readonly mediaService: MediaService) {}
+  constructor(private readonly mediaService: MediaService) { }
 
   @Post('upload')
   @ApiOperation({
@@ -57,7 +59,36 @@ export class MediaController {
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     description: 'Datos del archivo y metadata',
-    type: CreateMediaDto,
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Archivo a subir'
+        },
+        usuarioId: {
+          type: 'string',
+          example: '689ba14c66e4bdecb37e4efc',
+          description: 'ID del usuario'
+        },
+        associatedId: {
+          type: 'string',
+          example: '68cc252d822ce468538c60a6',
+          description: 'ID del recurso asociado',
+        },
+        associatedModel: {
+          type: 'string',
+          example: 'Hoja de percepción',
+          description: 'Tipo de recurso asociado',
+        },
+        description: {
+          type: 'string',
+          example: 'Descripción del archivo',
+        }
+      },
+      required: ['file', 'usuarioId']
+    }
   })
   @ApiResponse({
     status: 201,
@@ -82,23 +113,35 @@ export class MediaController {
       new ParseFilePipe({
         validators: [
           new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10MB
-          new FileTypeValidator({ 
-            fileType: /.(pdf|doc|docx|jpg|jpeg|png|xlsx|xls|txt|ppt|pptx)$/ 
+          new FileTypeValidator({
+            fileType: /.(pdf|doc|docx|jpg|jpeg|png|xlsx|xls|txt|ppt|pptx)$/
           }),
         ],
       }),
     )
     file: Express.Multer.File,
-    @Body() createMediaDto: CreateMediaDto,
+    @Body() body: any, // Cambiar a any para recibir los datos crudos
     @Req() req: Request,
   ) {
+    console.log('Received body:', body);
+    console.log('Received file:', file);
+
+    // Crear el DTO manualmente desde el body
+    const createMediaDto: CreateMediaDto = {
+      usuarioId: body.usuarioId,
+      associatedId: body.associatedId || undefined,
+      associatedModel: body.associatedModel || undefined,
+      description: body.description || undefined,
+    };
+
+    // Validar manualmente
     if (!createMediaDto.usuarioId) {
-      throw new Error('El usuarioId es requerido');
+      throw new BadRequestException('El usuarioId es requerido');
     }
 
     const media = await this.mediaService.uploadFile(file, createMediaDto);
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    
+    const baseUrl = `${req.protocol}://${req.get('host')}/api`;
+
     return {
       success: true,
       message: 'Archivo subido correctamente',
@@ -141,8 +184,8 @@ export class MediaController {
     };
 
     const media = await this.mediaService.uploadFile(file, createMediaDto);
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    
+    const baseUrl = `${req.protocol}://${req.get('host')}/api`;
+
     return {
       success: true,
       message: 'Archivo subido correctamente',
@@ -178,7 +221,7 @@ export class MediaController {
   })
   async getFile(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const { buffer, media } = await this.mediaService.getFile(id);
-    
+
     res.set({
       'Content-Type': media.mimeType,
       'Content-Disposition': `attachment; filename="${media.originalName}"`,
@@ -222,7 +265,6 @@ export class MediaController {
   })
   async previewFile(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const { buffer, media } = await this.mediaService.getFile(id);
-    
     res.set({
       'Content-Type': media.mimeType,
       'Content-Disposition': `inline; filename="${media.originalName}"`,
@@ -254,7 +296,7 @@ export class MediaController {
   async getMediaInfo(@Param('id') id: string, @Req() req: Request) {
     const media = await this.mediaService.getMediaInfo(id);
     const baseUrl = `${req.protocol}://${req.get('host')}`;
-    
+
     return {
       success: true,
       data: new MediaResponseDto(media, baseUrl)
@@ -313,7 +355,7 @@ export class MediaController {
   ) {
     const mediaList = await this.mediaService.getUserMedia(usuarioId);
     const baseUrl = `${req.protocol}://${req.get('host')}`;
-    
+
     return {
       success: true,
       data: mediaList.map(media => new MediaResponseDto(media, baseUrl)),
@@ -352,9 +394,9 @@ export class MediaController {
   })
   async deleteMedia(@Param('id') id: string) {
     await this.mediaService.deleteMedia(id);
-    return { 
+    return {
       success: true,
-      message: 'Archivo eliminado correctamente' 
+      message: 'Archivo eliminado correctamente'
     };
   }
 }
