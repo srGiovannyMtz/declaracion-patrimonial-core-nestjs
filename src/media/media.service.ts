@@ -14,22 +14,19 @@ export class MediaService {
   ) {}
 
   async uploadFile(
-    file: Express.Multer.File,  // Cambiamos para recibir el file completo
+    file: Express.Multer.File,  
     createMediaDto: CreateMediaDto
   ): Promise<Media> {
     try {
-      // Validar que el archivo existe
+
       if (!file) {
         throw new Error('No se recibió ningún archivo');
       }
 
-      // Guardar archivo físicamente
       const { filename, path } = await this.storageService.saveFile(
         file.buffer, 
         file.originalname
       );
-
-      // Crear registro en MongoDB
       const mediaData = {
         filename,
         path,
@@ -49,7 +46,6 @@ export class MediaService {
     }
   }
 
-  // Los demás métodos se mantienen igual...
   async getFile(mediaId: string): Promise<{ buffer: Buffer; media: Media }> {
     const media = await this.mediaModel.findById(mediaId);
     if (!media) {
@@ -78,10 +74,7 @@ export class MediaService {
     }
 
     try {
-      // Eliminar archivo físico
       await this.storageService.deleteFile(media.filename);
-      
-      // Soft delete
       await this.mediaModel.findByIdAndUpdate(mediaId, { status: 'deleted' });
     } catch (error) {
       throw new InternalServerErrorException('Error al eliminar el archivo');
@@ -90,9 +83,7 @@ export class MediaService {
 
   async getMediaInfo(mediaId: string): Promise<Media> {
     const media = await this.mediaModel.findById(mediaId);
-    if (!media) {
-      throw new NotFoundException('Archivo no encontrado');
-    }
+    if (!media) { throw new NotFoundException('Archivo no encontrado') }
     return media;
   }
 }
