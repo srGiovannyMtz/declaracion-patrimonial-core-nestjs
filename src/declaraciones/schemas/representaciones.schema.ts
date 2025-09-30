@@ -4,7 +4,7 @@ import { Monto } from './monto.schema';
 import { Ubicacion } from './ubicacion.schema';
 import { Sector } from './sector.schema';
 
-@Schema()
+@Schema({ _id: false })
 class RepresentacionItem {
   @Prop({ enum: ['AGREGAR', 'MODIFICAR', 'SIN_CAMBIOS', 'BAJA'], required: true })
   tipoOperacion: string;
@@ -33,14 +33,14 @@ class RepresentacionItem {
   @Prop({ type: () => Monto, required: true })
   montoMensual: Monto;
 
-  @Prop({ type: () => Ubicacion, required: true })
+  @Prop({ type: () => Ubicacion, required: true })  
   ubicacion: Ubicacion;
 
   @Prop({ type: () => Sector, required: true })
   sector: Sector;
 }
 
-@Schema()
+@Schema({ _id: false })
 export class Representacion extends Document {
   @Prop({ required: true })
   ninguno: boolean;
