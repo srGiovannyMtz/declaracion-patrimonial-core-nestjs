@@ -62,28 +62,56 @@ export class DeclaracionesService {
 
   async generarNuevaDeclaracion(createDeclaracioneDto: CreateDeclaracioneDto) {
     try {
-      const { id_usuario, tipo_declaracion, year } = createDeclaracioneDto
-      if (!id_usuario) throw new HttpException({ status: HttpStatus.NOT_FOUND, message: 'El usuario no fue encontrado' }, HttpStatus.NOT_FOUND);
-      const usuarioObjectId = new Types.ObjectId(id_usuario)
-      let declaracion = new Declaracion()
-      declaracion.metadata = new Metadata();
-      declaracion.metadata.declaracionCompleta = true
-      declaracion.metadata.institucion = declaracionConfiguracion.NOMBRE_INSTINTUCION
-      declaracion.metadata.tipo = tipo_declaracion
-      declaracion.metadata.actualizacionConflictoInteres = false
-      declaracion.usuario = usuarioObjectId
-      declaracion.year = year
-      declaracion.estatusDeclaracion = EstatusDeclaracionEnum.ABIERTA
-      const resp = await this.declaracionModel.create(declaracion)
-      return resp
+      const { id_usuario, tipo_declaracion, reutilizar_respuesta, year } = createDeclaracioneDto;
+
+      if (!id_usuario) {
+        throw new HttpException(
+          { status: HttpStatus.NOT_FOUND, message: 'El usuario no fue encontrado' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      const usuarioObjectId = new Types.ObjectId(id_usuario);
+      let declaracionAnterior: Declaracion | null = null;
+      if (reutilizar_respuesta) {
+        declaracionAnterior = await this.declaracionModel
+          .findOne({ usuario: usuarioObjectId })
+          .sort({ createdAt: -1 }) 
+          .exec();
+      }
+
+      const nuevaDeclaracion = new Declaracion();
+      nuevaDeclaracion.metadata = new Metadata();
+      nuevaDeclaracion.metadata.declaracionCompleta = true;
+      nuevaDeclaracion.metadata.institucion = declaracionConfiguracion.NOMBRE_INSTINTUCION;
+      nuevaDeclaracion.metadata.tipo = tipo_declaracion;
+      nuevaDeclaracion.metadata.actualizacionConflictoInteres = false;
+      nuevaDeclaracion.usuario = usuarioObjectId;
+      nuevaDeclaracion.year = year;
+      nuevaDeclaracion.estatusDeclaracion = EstatusDeclaracionEnum.ABIERTA;
+
+      if (declaracionAnterior && declaracionAnterior.declaracion) {
+        nuevaDeclaracion.declaracion = JSON.parse(JSON.stringify(declaracionAnterior.declaracion));
+      }
+
+      const resp = await this.declaracionModel.create(nuevaDeclaracion);
+      return resp;
     } catch (error) {
       if (error.code === 11000) {
-        throw new HttpException({ status: HttpStatus.CONFLICT, message: 'Los datos están duplicados. Verifica que los valores sean únicos.', keyValue: error.keyValue }, HttpStatus.CONFLICT);
+        throw new HttpException(
+          {
+            status: HttpStatus.CONFLICT,
+            message: 'Los datos están duplicados. Verifica que los valores sean únicos.',
+            keyValue: error.keyValue,
+          },
+          HttpStatus.CONFLICT,
+        );
       } else {
         throw error;
       }
     }
   }
+
 
   async updateDeclaracion(updateDeclaracioneDto: UpdateDeclaracioneDto) {
     try {
@@ -186,7 +214,7 @@ export class DeclaracionesService {
     }
   }
 
-  async findById(id: string | Types.ObjectId): Promise<DeclaracionDocumento | null>{
+  async findById(id: string | Types.ObjectId): Promise<DeclaracionDocumento | null> {
     try {
       const idTmp = new Types.ObjectId(id);
       const resp = await this.declaracionModel.findById(idTmp).exec();
