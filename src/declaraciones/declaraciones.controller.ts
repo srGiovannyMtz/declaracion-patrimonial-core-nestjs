@@ -8,7 +8,7 @@ import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guard/roles.guard';
 import { PermissionsGuard } from 'src/auth/guard/permissions.guard';
 import { FilterDeclaracionesDto } from './dto/filtro-declaracion.dto';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { FinalizarDeclaracionDto } from './dto/finalizar-declaracion.dto';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
 import { DocumentosService } from 'src/documentos/documentos.service';
@@ -133,6 +133,11 @@ export class DeclaracionesController {
       'Content-Disposition': `attachment; filename="acuse-declaracion-${declaracion._id}.pdf"`,
     });
     res.send(pdfBuffer);
+  }
+
+  @Get(':id/validar')
+  async validarDeclaracion(@Param('id') id: string) {
+    return this.declaracionesService.validarDeclaracionCompleta(id);
   }
 
 }
