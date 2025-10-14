@@ -4,7 +4,7 @@ import { Monto } from './monto.schema';
 import { TitularBien } from './titularBien.schema';
 import { Tercero } from './tercero.schema';
 
-@Schema()
+@Schema({ _id: false })
 class TipoInversion {
   @Prop({
     enum: ['BANC', 'FINV', 'ORPM', 'POMM', 'SEGR', 'VBUR', 'AFOT'],
@@ -16,7 +16,7 @@ class TipoInversion {
   valor: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class SubTipoInversion {
   @Prop({
     enum: [
@@ -32,7 +32,7 @@ class SubTipoInversion {
   valor: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class LocalizacionInversion {
   @Prop({ maxlength: 2, required: true })
   pais: string;
@@ -44,7 +44,7 @@ class LocalizacionInversion {
   rfc: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class Inversion {
   @Prop({ enum: ['AGREGAR', 'MODIFICAR', 'SIN_CAMBIOS', 'BAJA'], required: true })
   tipoOperacion: string;
@@ -80,7 +80,7 @@ class Inversion {
   porcentajeIncrementoDecremento: number;
 }
 
-@Schema()
+@Schema({ _id: false })
 export class InversionesCuentasValores extends Document {
   @Prop({ required: true })
   ninguno: boolean;
