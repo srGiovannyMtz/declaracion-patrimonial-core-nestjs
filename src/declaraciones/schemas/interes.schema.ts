@@ -19,7 +19,7 @@ export class Interes {
   apoyos: Apoyos;
 
   @Prop({ type: () => Representacion })
-  representacion: Representacion;
+  representaciones: Representacion;
 
   @Prop({ type: () => ClientesPrincipales })
   clientesPrincipales: ClientesPrincipales;
