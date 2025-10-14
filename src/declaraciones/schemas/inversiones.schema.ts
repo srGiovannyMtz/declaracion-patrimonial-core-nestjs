@@ -67,8 +67,17 @@ class Inversion {
   @Prop({ type: () => LocalizacionInversion, required: true })
   localizacionInversion: LocalizacionInversion;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({ type: () => Monto, required: false })
   saldoSituacionActual: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  saldoDiciembreAnterior: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  saldoFechaConclusion: Monto;
+
+  @Prop({ min: -100, max: 100, required: false })
+  porcentajeIncrementoDecremento: number;
 }
 
 @Schema()
