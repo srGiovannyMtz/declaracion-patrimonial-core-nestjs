@@ -4,7 +4,7 @@ import { Monto } from './monto.schema';
 import { TitularBien } from './titularBien.schema';
 import { Tercero } from './tercero.schema';
 
-@Schema()
+@Schema({ _id: false })
 class TipoAdeudo {
   @Prop({
     enum: ['CHIP', 'CAUT', 'CPER', 'TCRN', 'TCRD', 'PRPE', 'OTRO'],
@@ -16,7 +16,7 @@ class TipoAdeudo {
   valor: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class OtorganteCredito {
   @Prop({ enum: ['FISICA', 'MORAL'], required: true })
   tipoPersona: string;
@@ -28,13 +28,13 @@ class OtorganteCredito {
   rfc: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class LocalizacionAdeudo {
   @Prop({ maxlength: 2, required: true })
   pais: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class Adeudo {
   @Prop({ enum: ['AGREGAR', 'MODIFICAR', 'SIN_CAMBIOS', 'BAJA'], required: true })
   tipoOperacion: string;
@@ -57,6 +57,15 @@ class Adeudo {
   @Prop({ type: () => Monto, required: true })
   saldoInsolutoSituacionActual: Monto;
 
+  @Prop({ type: () => Monto, required: true })
+  saldoInsolutoDiciembreAnterior: Monto;
+
+  @Prop({ type: () => Monto, required: true })
+  saldoInsolutoFechaConclusion: Monto;
+
+  @Prop({ min: -100, max: 100, required: false })
+  porcentajeIncrementoDecremento: number;
+
   @Prop({ type: [Tercero], default: [] })
   tercero: Tercero[];
 
@@ -67,7 +76,7 @@ class Adeudo {
   localizacionAdeudo: LocalizacionAdeudo;
 }
 
-@Schema()
+@Schema({ _id: false })
 export class AdeudosPasivos extends Document {
   @Prop({ required: true })
   ninguno: boolean;
