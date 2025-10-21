@@ -2,13 +2,16 @@ import { Prop, Schema } from "@nestjs/mongoose";
 import { Monto } from "./monto.schema";
 import { Sector } from "./sector.schema";
 
-@Schema()
+@Schema({ _id: false })
 export class ActividadSectorPrivadoOtro {
   @Prop({ required: true })
   nombreEmpresaSociedadAsociacion: string;
 
-  @Prop({ required: true })
+  @Prop({ required: false })
   empleoCargoComision: string;
+
+  @Prop({ required: false })
+  empleoCargo: string;
 
   @Prop({ required: true })
   rfc: string;
