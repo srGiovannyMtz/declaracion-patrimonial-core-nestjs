@@ -1,5 +1,5 @@
 export const declaracionConfiguracion = {
-    NOMBRE_INSTINTUCION: 'AYUNTAMIENTO DE TLAJOMULCO DE ZUÑIGA'
+  NOMBRE_INSTINTUCION: 'AYUNTAMIENTO DE TLAJOMULCO DE ZUÑIGA',
 };
 
 export const DECLARACION_TIPOS = {
@@ -16,10 +16,12 @@ export const DECLARACION_FORMATOS = {
 export const DECLARACION_CATEGORIAS_BASE = {
   SIMPLIFICADA: [
     'datosGenerales',
+    'domicilioDeclarante',
+    'datosCurricularesDeclarante',
     'datosEmpleoCargoComision',
+    'experienciaLaboral',
     'ingresos',
-    'bienesInmuebles',
-    'vehiculos',
+    'actividadAnualAnterior',
   ],
   COMPLETA: [
     'datosGenerales',
