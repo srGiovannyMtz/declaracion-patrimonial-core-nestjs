@@ -42,7 +42,7 @@ export const DECLARACION_CATEGORIAS_BASE = {
     'participacion',
     'participacionTomaDecisiones',
     'apoyos',
-    'representacion',
+    'representaciones',
     'clientesPrincipales',
     'beneficiosPrivados',
     'fideicomisos',
