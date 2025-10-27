@@ -3,7 +3,7 @@ import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
 import { Model, Types } from 'mongoose';
 import { Declaracion, DeclaracionDocumento } from './schemas/declaracion.schema';
 import { Metadata } from './schemas/metadata.schema';
-import { declaracionConfiguracion } from 'src/_utils/conf/declaracion.conf';
+import { DECLARACION_CATEGORIAS_BASE, DECLARACION_FORMATOS, DECLARACION_TIPOS, declaracionConfiguracion } from 'src/_utils/conf/declaracion.conf';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
 import { InjectModel } from '@nestjs/mongoose';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
@@ -397,9 +397,56 @@ export class DeclaracionesService {
     }
   }
 
-  // Método adicional para obtener el historial de cambios de estatus
   async obtenerHistorialEstatus(declaracionId: string): Promise<any> {
-    // Implementación opcional para tracking de cambios
     return [];
   }
+
+  async validarDeclaracionCompleta(id: string) {
+    const declaracion = await this.declaracionModel.findById(id).lean();
+
+    if (!declaracion) {
+      throw new NotFoundException('Declaración no encontrada');
+    }
+
+    const tipoDeclaracion = declaracion.metadata?.tipo; // INICIAL, MODIFICACION, CONCLUSION
+        const tipoFormato = declaracion.metadata?.declaracionCompleta ? 'COMPLETA' : 'SIMPLIFICADA';
+
+    // 🔹 Categorías esperadas según el formato
+    let categoriasEsperadas = [...DECLARACION_CATEGORIAS_BASE[tipoFormato]];
+
+    // 'actividadAnualAnterior' solo aplica en INICIAL y CONCLUSION
+    if (tipoDeclaracion === 'MODIFICACION') {
+      categoriasEsperadas = categoriasEsperadas.filter(c => c !== 'actividadAnualAnterior');
+    }
+
+    // 🔹 Extraemos las categorías completadas en Situacion Patrimonial e Interes
+    const situacion = declaracion.declaracion?.situacionPatrimonial || {};
+    const interes = declaracion.declaracion?.interes || {};
+
+    const categoriasCompletadas = [
+      ...Object.keys(situacion).filter(key => situacion[key] != null),
+      ...Object.keys(interes).filter(key => interes[key] != null)
+    ];
+
+    // 🔹 Calculamos las faltantes
+    const faltantes = categoriasEsperadas.filter(
+      categoria => !categoriasCompletadas.includes(categoria)
+    );
+
+    const progreso = Math.round(
+      (categoriasCompletadas.filter(c => categoriasEsperadas.includes(c)).length / categoriasEsperadas.length) * 100
+    );
+
+    const completa = faltantes.length === 0;
+
+    return {
+      completa,
+      progreso,
+      faltantes,
+      tipoDeclaracion,
+      tipoFormato,
+    };
+  }
+
+
 }

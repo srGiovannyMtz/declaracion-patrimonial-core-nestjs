@@ -3,7 +3,7 @@ import { Document } from 'mongoose';
 import { Monto } from './monto.schema';
 import { TipoInstrumento } from './tipoInstrumento.schema';
 
-@Schema()
+@Schema({ _id: false })
 class ActividadIndustrialItem {
   @Prop({ type: () => Monto, required: true })
   remuneracion: Monto;
@@ -15,7 +15,7 @@ class ActividadIndustrialItem {
   tipoNegocio: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class ActividadIndustrial {
   @Prop({ type: () => Monto, required: true })
   remuneracionTotal: Monto;
@@ -24,7 +24,7 @@ class ActividadIndustrial {
   actividades: ActividadIndustrialItem[];
 }
 
-@Schema()
+@Schema({ _id: false })
 class ActividadFinancieraItem {
   @Prop({ type: () => Monto, required: true })
   remuneracion: Monto;
@@ -33,7 +33,7 @@ class ActividadFinancieraItem {
   tipoInstrumento: TipoInstrumento;
 }
 
-@Schema()
+@Schema({ _id: false })
 class ActividadFinanciera {
   @Prop({ type: () => Monto, required: true })
   remuneracionTotal: Monto;
@@ -42,7 +42,7 @@ class ActividadFinanciera {
   actividades: ActividadFinancieraItem[];
 }
 
-@Schema()
+@Schema({ _id: false })
 class ServicioProfesionalItem {
   @Prop({ type: () => Monto, required: true })
   remuneracion: Monto;
@@ -51,7 +51,7 @@ class ServicioProfesionalItem {
   tipoServicio: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class ServiciosProfesionales {
   @Prop({ type: () => Monto, required: true })
   remuneracionTotal: Monto;
@@ -60,7 +60,25 @@ class ServiciosProfesionales {
   servicios: ServicioProfesionalItem[];
 }
 
-@Schema()
+@Schema({ _id: false })
+class BienEnajenadoItem {
+  @Prop({ type: () => Monto, required: true })
+  remuneracion: Monto;
+
+  @Prop({ required: true })
+  tipoBienEnajenado: string;
+}
+
+@Schema({ _id: false })
+class EnajenacionBienes {
+  @Prop({ type: () => Monto, required: true })
+  remuneracionTotal: Monto;
+
+  @Prop({ type: [BienEnajenadoItem], default: [] })
+  bienes: BienEnajenadoItem[];
+}
+
+@Schema({ _id: false })
 class OtroIngresoItem {
   @Prop({ type: () => Monto, required: true })
   remuneracion: Monto;
@@ -69,7 +87,7 @@ class OtroIngresoItem {
   tipoIngreso: string;
 }
 
-@Schema()
+@Schema({ _id: false })
 class OtrosIngresos {
   @Prop({ type: () => Monto, required: true })
   remuneracionTotal: Monto;
@@ -78,13 +96,25 @@ class OtrosIngresos {
   ingresos: OtroIngresoItem[];
 }
 
-@Schema()
+@Schema({ _id: false })
 export class Ingresos extends Document {
-  @Prop({ type: () => Monto, required: true })
+  @Prop({ type: () => Monto, required: false })
   remuneracionMensualCargoPublico: Monto;
 
-  @Prop({ type: () => Monto })
+  @Prop({ type: () => Monto, required: false })
+  remuneracionAnualCargoPublico: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  remuneracionConclusionCargoPublico: Monto;
+
+  @Prop({ type: () => Monto, required: false })
   otrosIngresosMensualesTotal: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  otrosIngresosAnualesTotal: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  otrosIngresosConclusionTotal: Monto;
 
   @Prop({ type: () => ActividadIndustrial })
   actividadIndustrialComercialEmpresarial: ActividadIndustrial;
@@ -95,17 +125,38 @@ export class Ingresos extends Document {
   @Prop({ type: () => ServiciosProfesionales })
   serviciosProfesionales: ServiciosProfesionales;
 
+  @Prop({ type: () => EnajenacionBienes })
+  enajenacionBienes: EnajenacionBienes;
+
   @Prop({ type: () => OtrosIngresos })
   otrosIngresos: OtrosIngresos;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({ type: () => Monto, required: false })
   ingresoMensualNetoDeclarante: Monto;
 
-  @Prop({ type: () => Monto })
+  @Prop({ type: () => Monto, required: false })
+  ingresoAnualNetoDeclarante: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  ingresoConclusionNetoDeclarante: Monto;
+
+  @Prop({ type: () => Monto, required: false })
   ingresoMensualNetoParejaDependiente: Monto;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({ type: () => Monto, required: false })
+  ingresoAnualNetoParejaDependiente: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  ingresoConclusionNetoParejaDependiente: Monto;
+
+  @Prop({ type: () => Monto, required: false })
   totalIngresosMensualesNetos: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  totalIngresosAnualesNetos: Monto;
+
+  @Prop({ type: () => Monto, required: false })
+  totalIngresosConclusionNetos: Monto;
 
   @Prop()
   aclaracionesObservaciones: string;
