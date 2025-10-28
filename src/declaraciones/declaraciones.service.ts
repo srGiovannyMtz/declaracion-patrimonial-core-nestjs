@@ -106,8 +106,6 @@ export class DeclaracionesService {
         );
       }
 
-      console.log("usuario data: ", usuarioData)
-
       const { grupo } = usuarioData;
       let declaracionAnterior: Declaracion | null = null;
       if (reutilizar_respuesta) {
@@ -119,8 +117,6 @@ export class DeclaracionesService {
           .sort({ createdAt: -1 })
           .exec();
       }
-
-      console.log("Declaracion anterior: ", declaracionAnterior)
 
       const nuevaDeclaracion = new Declaracion();
       nuevaDeclaracion.metadata = new Metadata();
