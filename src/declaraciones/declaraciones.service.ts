@@ -1,9 +1,23 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
 import { Model, Types } from 'mongoose';
-import { Declaracion, DeclaracionDocumento } from './schemas/declaracion.schema';
+import {
+  Declaracion,
+  DeclaracionDocumento,
+} from './schemas/declaracion.schema';
 import { Metadata } from './schemas/metadata.schema';
-import { DECLARACION_CATEGORIAS_BASE, DECLARACION_FORMATOS, DECLARACION_TIPOS, declaracionConfiguracion } from 'src/_utils/conf/declaracion.conf';
+import {
+  DECLARACION_CATEGORIAS_BASE,
+  DECLARACION_FORMATOS,
+  DECLARACION_TIPOS,
+  declaracionConfiguracion,
+} from 'src/_utils/conf/declaracion.conf';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
 import { InjectModel } from '@nestjs/mongoose';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
@@ -13,77 +27,107 @@ import { FinalizarDeclaracionDto } from './dto/finalizar-declaracion.dto';
 
 @Injectable()
 export class DeclaracionesService {
-
   constructor(
-    @InjectModel('declaraciones') private readonly declaracionModel: Model<DeclaracionDocumento>,
-    private usuarioService: UsuariosService
-  ) { }
+    @InjectModel('declaraciones')
+    private readonly declaracionModel: Model<DeclaracionDocumento>,
+    private usuarioService: UsuariosService,
+  ) {}
 
-  async findAllByUsuario(usuarioId: string): Promise<Omit<DeclaracionDocumento, 'declaracion'>[]> {
+  async findAllByUsuario(
+    usuarioId: string,
+  ): Promise<Omit<DeclaracionDocumento, 'declaracion'>[]> {
     if (!Types.ObjectId.isValid(usuarioId)) {
       throw new BadRequestException('ID de usuario no válido');
     }
 
-    return this.declaracionModel.find(
-      { usuario: new Types.ObjectId(usuarioId) },
-      { declaracion: 0 }
-    )
+    return this.declaracionModel
+      .find({ usuario: new Types.ObjectId(usuarioId) }, { declaracion: 0 })
       .sort({ createdAt: -1 })
       .lean()
       .exec();
   }
 
-  async findAllByNumEmpleadoPaginated(num_empleado: string, page: number = 1, limit: number = 10) {
-    const usuario = await this.usuarioService.findOneByNumEmpleado(num_empleado);
+  async findAllByNumEmpleadoPaginated(
+    num_empleado: string,
+    page: number = 1,
+    limit: number = 10,
+  ) {
+    const usuario =
+      await this.usuarioService.findOneByNumEmpleado(num_empleado);
     if (!usuario) {
-      throw new NotFoundException(`Usuario con número de empleado ${num_empleado} no encontrado`);
+      throw new NotFoundException(
+        `Usuario con número de empleado ${num_empleado} no encontrado`,
+      );
     }
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
-      this.declaracionModel.find(
-        { usuario: usuario._id },
-        { declaracion: 0 }
-      )
+      this.declaracionModel
+        .find({ usuario: usuario._id }, { declaracion: 0 })
         .skip(skip)
         .limit(limit)
         .sort({ createdAt: -1 })
         .lean()
         .exec(),
-      this.declaracionModel.countDocuments({ usuario: usuario._id })
+      this.declaracionModel.countDocuments({ usuario: usuario._id }),
     ]);
     return {
       declaraciones: data,
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit)
+      totalPages: Math.ceil(total / limit),
     };
   }
 
   async generarNuevaDeclaracion(createDeclaracioneDto: CreateDeclaracioneDto) {
     try {
-      const { id_usuario, tipo_declaracion, reutilizar_respuesta, year } = createDeclaracioneDto;
+      const { id_usuario, tipo_declaracion, reutilizar_respuesta, year } =
+        createDeclaracioneDto;
 
       if (!id_usuario) {
         throw new HttpException(
-          { status: HttpStatus.NOT_FOUND, message: 'El usuario no fue encontrado' },
+          {
+            status: HttpStatus.NOT_FOUND,
+            message: 'El usuario no fue encontrado',
+          },
           HttpStatus.NOT_FOUND,
         );
       }
 
       const usuarioObjectId = new Types.ObjectId(id_usuario);
+      const usuarioData = await this.usuarioService.findById(id_usuario);
+      if (!usuarioData) {
+        throw new HttpException(
+          {
+            status: HttpStatus.NOT_FOUND,
+            message: 'El usuario no fue encontrado',
+          },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      console.log("usuario data: ", usuarioData)
+
+      const { grupo } = usuarioData;
       let declaracionAnterior: Declaracion | null = null;
       if (reutilizar_respuesta) {
         declaracionAnterior = await this.declaracionModel
-          .findOne({ usuario: usuarioObjectId })
-          .sort({ createdAt: -1 }) 
+          .findOne({
+            usuario: usuarioObjectId,
+            estatusDeclaracion: 'CONCLUIDA',
+          })
+          .sort({ createdAt: -1 })
           .exec();
       }
 
+      console.log("Declaracion anterior: ", declaracionAnterior)
+
       const nuevaDeclaracion = new Declaracion();
       nuevaDeclaracion.metadata = new Metadata();
-      nuevaDeclaracion.metadata.declaracionCompleta = true;
-      nuevaDeclaracion.metadata.institucion = declaracionConfiguracion.NOMBRE_INSTINTUCION;
+      nuevaDeclaracion.metadata.declaracionCompleta =
+        grupo === 'Grupo 1' ? true : false;
+      nuevaDeclaracion.metadata.institucion =
+        declaracionConfiguracion.NOMBRE_INSTINTUCION;
       nuevaDeclaracion.metadata.tipo = tipo_declaracion;
       nuevaDeclaracion.metadata.actualizacionConflictoInteres = false;
       nuevaDeclaracion.usuario = usuarioObjectId;
@@ -91,7 +135,9 @@ export class DeclaracionesService {
       nuevaDeclaracion.estatusDeclaracion = EstatusDeclaracionEnum.ABIERTA;
 
       if (declaracionAnterior && declaracionAnterior.declaracion) {
-        nuevaDeclaracion.declaracion = JSON.parse(JSON.stringify(declaracionAnterior.declaracion));
+        nuevaDeclaracion.declaracion = JSON.parse(
+          JSON.stringify(declaracionAnterior.declaracion),
+        );
       }
 
       const resp = await this.declaracionModel.create(nuevaDeclaracion);
@@ -101,7 +147,8 @@ export class DeclaracionesService {
         throw new HttpException(
           {
             status: HttpStatus.CONFLICT,
-            message: 'Los datos están duplicados. Verifica que los valores sean únicos.',
+            message:
+              'Los datos están duplicados. Verifica que los valores sean únicos.',
             keyValue: error.keyValue,
           },
           HttpStatus.CONFLICT,
@@ -112,31 +159,53 @@ export class DeclaracionesService {
     }
   }
 
-
   async updateDeclaracion(updateDeclaracioneDto: UpdateDeclaracioneDto) {
     try {
-      const { id_declaracion, id_usuario, nombre_categoria, nombre_seccion, respuestas_categoria } = updateDeclaracioneDto;
-      const declaracionObjectId = new Types.ObjectId(id_declaracion)
-      const usuarioObjectId = new Types.ObjectId(id_usuario)
-      const transformarTexto = (text: string) => diacritics.remove(text).trim().toUpperCase();
-      const respuestasCategoriaTransformada = Object.entries(respuestas_categoria).reduce((acc, [key, value]) => {
+      const {
+        id_declaracion,
+        id_usuario,
+        nombre_categoria,
+        nombre_seccion,
+        respuestas_categoria,
+      } = updateDeclaracioneDto;
+      const declaracionObjectId = new Types.ObjectId(id_declaracion);
+      const usuarioObjectId = new Types.ObjectId(id_usuario);
+      const transformarTexto = (text: string) =>
+        diacritics.remove(text).trim().toUpperCase();
+      const respuestasCategoriaTransformada = Object.entries(
+        respuestas_categoria,
+      ).reduce((acc, [key, value]) => {
         acc[key] = typeof value === 'string' ? transformarTexto(value) : value;
         return acc;
       }, {});
 
-      const declaracion = await this.declaracionModel.findOne({ _id: declaracionObjectId, usuario: usuarioObjectId }).exec();
+      const declaracion = await this.declaracionModel
+        .findOne({ _id: declaracionObjectId, usuario: usuarioObjectId })
+        .exec();
       if (!declaracion) {
-        throw new NotFoundException('Declaración no encontrada o no está asociada con el usuario.');
+        throw new NotFoundException(
+          'Declaración no encontrada o no está asociada con el usuario.',
+        );
       }
 
       const result = await this.declaracionModel.updateOne(
         { _id: id_declaracion },
-        { $set: { [`declaracion.${nombre_seccion}.${nombre_categoria}`]: respuestasCategoriaTransformada } },
-        { upsert: true }
+        {
+          $set: {
+            [`declaracion.${nombre_seccion}.${nombre_categoria}`]:
+              respuestasCategoriaTransformada,
+          },
+        },
+        { upsert: true },
       );
 
-      if (result.modifiedCount === 0 && (!result.upsertedId || !result.upsertedId._id)) {
-        throw new NotFoundException('Declaración no encontrada o sin modificaciones.');
+      if (
+        result.modifiedCount === 0 &&
+        (!result.upsertedId || !result.upsertedId._id)
+      ) {
+        throw new NotFoundException(
+          'Declaración no encontrada o sin modificaciones.',
+        );
       }
 
       return { mensaje: 'Declaración actualizada correctamente' };
@@ -145,7 +214,6 @@ export class DeclaracionesService {
       throw error;
     }
   }
-
 
   async findAll(page: number, pageSize: number) {
     try {
@@ -161,7 +229,7 @@ export class DeclaracionesService {
         .sort({ createdAt: -1 })
         .skip((pageTmp - 1) * pageSizeTmp)
         .limit(pageSizeTmp)
-        .exec()
+        .exec();
       const hasNextPage = pageTmp < totalPages;
       return {
         data: resp,
@@ -169,26 +237,30 @@ export class DeclaracionesService {
         page: pageTmp,
         totalPages: totalPages,
         pageSize: pageSizeTmp,
-        hasNextPage
-      }
+        hasNextPage,
+      };
     } catch (error) {
-      throw error
+      throw error;
     }
   }
 
-  async filtrarDeclaracionesByValor(filter: string, page: number, pageSize: number) {
+  async filtrarDeclaracionesByValor(
+    filter: string,
+    page: number,
+    pageSize: number,
+  ) {
     try {
       let query = {};
       const pageTmp = page ? page : 1;
       const pageSizeTmp = pageSize ? pageSize : 10;
-      const totalItems = await this.declaracionModel.countDocuments(query).exec();
+      const totalItems = await this.declaracionModel
+        .countDocuments(query)
+        .exec();
       const totalPages = Math.ceil(totalItems / pageSizeTmp);
       if (filter) {
         const regexFilter = new RegExp(`^${diacritics.remove(filter)}`, 'iu');
         query = {
-          $or: [
-            { 'metadata.tipo': { $regex: regexFilter } },
-          ],
+          $or: [{ 'metadata.tipo': { $regex: regexFilter } }],
         };
       }
 
@@ -207,43 +279,60 @@ export class DeclaracionesService {
         page: pageTmp,
         pageSize: pageSizeTmp,
         hasNextPage,
-      }
-      return respData
+      };
+      return respData;
     } catch (error) {
       throw error;
     }
   }
 
-  async findById(id: string | Types.ObjectId): Promise<DeclaracionDocumento | null> {
+  async findById(
+    id: string | Types.ObjectId,
+  ): Promise<DeclaracionDocumento | null> {
     try {
       const idTmp = new Types.ObjectId(id);
       const resp = await this.declaracionModel.findById(idTmp).exec();
-      return resp
+      return resp;
     } catch (error) {
       throw error;
     }
   }
 
-  async cambiarEstatus(declaracionId: string, updateDto: UpdateDeclaracioneDto, usuarioId: string) {
+  async cambiarEstatus(
+    declaracionId: string,
+    updateDto: UpdateDeclaracioneDto,
+    usuarioId: string,
+  ) {
     return null;
   }
 
   async getResumenDeclaraciones(num_empleado: string) {
-    if (!num_empleado) { throw new BadRequestException('Número de empleado no válido') }
-    const usuario = await this.usuarioService.findOneByNumEmpleado(num_empleado);
-    if (!usuario) { throw new NotFoundException(`Usuario con número de empleado ${num_empleado} no encontrado`) }
-    const declaraciones = await this.declaracionModel.find({ usuario: usuario._id }).lean();
+    if (!num_empleado) {
+      throw new BadRequestException('Número de empleado no válido');
+    }
+    const usuario =
+      await this.usuarioService.findOneByNumEmpleado(num_empleado);
+    if (!usuario) {
+      throw new NotFoundException(
+        `Usuario con número de empleado ${num_empleado} no encontrado`,
+      );
+    }
+    const declaraciones = await this.declaracionModel
+      .find({ usuario: usuario._id })
+      .lean();
 
     if (!declaraciones || declaraciones.length === 0) {
       return {
         total: 0,
         concluidas: 0,
         porcentaje: 0,
-      }
+      };
     }
 
-    const concluidas = declaraciones.filter((d) => d.estatusDeclaracion === EstatusDeclaracionEnum.CONCLUIDA).length;
-    const porcentaje = Math.round((concluidas / declaraciones.length) * 100)
+    const concluidas = declaraciones.filter(
+      (d) => d.estatusDeclaracion === EstatusDeclaracionEnum.CONCLUIDA,
+    ).length;
+    const porcentaje = Math.round((concluidas / declaraciones.length) * 100);
     return {
       total: declaraciones.length,
       concluidas,
@@ -254,7 +343,9 @@ export class DeclaracionesService {
     const query: any = {};
 
     if (filtros.num_empleado) {
-      const usuario = await this.usuarioService.findOneByNumEmpleado(filtros.num_empleado);
+      const usuario = await this.usuarioService.findOneByNumEmpleado(
+        filtros.num_empleado,
+      );
       if (usuario) {
         query.usuario = usuario._id;
       } else {
@@ -263,7 +354,7 @@ export class DeclaracionesService {
     }
 
     if (filtros.nombre) {
-      const regex = new RegExp(diacritics.remove(filtros.nombre), "i");
+      const regex = new RegExp(diacritics.remove(filtros.nombre), 'i');
       const usuarios = await this.usuarioService.findByName(regex);
 
       if (!usuarios.length) {
@@ -274,7 +365,9 @@ export class DeclaracionesService {
     }
 
     if (filtros.dependencia) {
-      const usuarios = await this.usuarioService.findByDependencia(filtros.dependencia);
+      const usuarios = await this.usuarioService.findByDependencia(
+        filtros.dependencia,
+      );
 
       if (!usuarios.length) {
         return { data: [], total: 0, page, totalPages: 0, limit };
@@ -285,18 +378,18 @@ export class DeclaracionesService {
 
     if (filtros.grupos && filtros.grupos.length > 0) {
       const grupos: boolean[] = [];
-      if (filtros.grupos.includes("1")) grupos.push(true);
-      if (filtros.grupos.includes("2")) grupos.push(false);
+      if (filtros.grupos.includes('1')) grupos.push(true);
+      if (filtros.grupos.includes('2')) grupos.push(false);
 
       if (grupos.length === 0) {
         return { data: [], total: 0, page, totalPages: 0, limit };
       }
 
-      query["metadata.declaracionCompleta"] = { $in: grupos };
+      query['metadata.declaracionCompleta'] = { $in: grupos };
     }
 
     if (filtros.tipos && filtros.tipos.length > 0) {
-      query["metadata.tipo"] = { $in: filtros.tipos };
+      query['metadata.tipo'] = { $in: filtros.tipos };
     }
 
     if (filtros.year) {
@@ -316,7 +409,7 @@ export class DeclaracionesService {
     const [data, total] = await Promise.all([
       this.declaracionModel
         .find(query, { declaracion: 0 })
-        .populate("usuario", "num_empleado nombre dependencia")
+        .populate('usuario', 'num_empleado nombre dependencia')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -333,7 +426,9 @@ export class DeclaracionesService {
     };
   }
 
-  async finalizarDeclaracion(finalizarDto: FinalizarDeclaracionDto): Promise<DeclaracionDocumento> {
+  async finalizarDeclaracion(
+    finalizarDto: FinalizarDeclaracionDto,
+  ): Promise<DeclaracionDocumento> {
     try {
       const { declaracionId, nuevoEstatus, usuarioId } = finalizarDto;
       if (!Types.ObjectId.isValid(declaracionId)) {
@@ -346,10 +441,13 @@ export class DeclaracionesService {
       if (!declaracionExistente) {
         throw new NotFoundException('Declaración no encontrada');
       }
-      this.validarTransicionEstatus(declaracionExistente.estatusDeclaracion, nuevoEstatus);
+      this.validarTransicionEstatus(
+        declaracionExistente.estatusDeclaracion,
+        nuevoEstatus,
+      );
       const updateData: any = {
         estatusDeclaracion: nuevoEstatus,
-        'metadata.actualizacion': new Date()
+        'metadata.actualizacion': new Date(),
       };
 
       if (nuevoEstatus === EstatusDeclaracionEnum.CONCLUIDA) {
@@ -361,7 +459,7 @@ export class DeclaracionesService {
         .findByIdAndUpdate(
           declaracionObjectId,
           { $set: updateData },
-          { new: true, runValidators: true }
+          { new: true, runValidators: true },
         )
         .populate('usuario', 'num_empleado nombre')
         .exec();
@@ -371,28 +469,37 @@ export class DeclaracionesService {
       }
       return declaracionActualizada;
     } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       console.error('Error al finalizar declaración:', error);
       throw new HttpException(
         'Error interno al finalizar la declaración',
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
 
   // Método auxiliar para validar transiciones de estatus
-  private validarTransicionEstatus(estatusActual: EstatusDeclaracionEnum, nuevoEstatus: EstatusDeclaracionEnum): void {
+  private validarTransicionEstatus(
+    estatusActual: EstatusDeclaracionEnum,
+    nuevoEstatus: EstatusDeclaracionEnum,
+  ): void {
     const transicionesPermitidas = {
-      [EstatusDeclaracionEnum.ABIERTA]: [EstatusDeclaracionEnum.CONCLUIDA, EstatusDeclaracionEnum.CANCELADA],
+      [EstatusDeclaracionEnum.ABIERTA]: [
+        EstatusDeclaracionEnum.CONCLUIDA,
+        EstatusDeclaracionEnum.CANCELADA,
+      ],
       [EstatusDeclaracionEnum.CONCLUIDA]: [EstatusDeclaracionEnum.ABIERTA],
-      [EstatusDeclaracionEnum.CANCELADA]: [EstatusDeclaracionEnum.ABIERTA]
+      [EstatusDeclaracionEnum.CANCELADA]: [EstatusDeclaracionEnum.ABIERTA],
     };
 
     if (!transicionesPermitidas[estatusActual]?.includes(nuevoEstatus)) {
       throw new BadRequestException(
-        `Transición de estatus no permitida: ${estatusActual} -> ${nuevoEstatus}`
+        `Transición de estatus no permitida: ${estatusActual} -> ${nuevoEstatus}`,
       );
     }
   }
@@ -409,14 +516,18 @@ export class DeclaracionesService {
     }
 
     const tipoDeclaracion = declaracion.metadata?.tipo; // INICIAL, MODIFICACION, CONCLUSION
-        const tipoFormato = declaracion.metadata?.declaracionCompleta ? 'COMPLETA' : 'SIMPLIFICADA';
+    const tipoFormato = declaracion.metadata?.declaracionCompleta
+      ? 'COMPLETA'
+      : 'SIMPLIFICADA';
 
     // 🔹 Categorías esperadas según el formato
     let categoriasEsperadas = [...DECLARACION_CATEGORIAS_BASE[tipoFormato]];
 
     // 'actividadAnualAnterior' solo aplica en INICIAL y CONCLUSION
     if (tipoDeclaracion === 'MODIFICACION') {
-      categoriasEsperadas = categoriasEsperadas.filter(c => c !== 'actividadAnualAnterior');
+      categoriasEsperadas = categoriasEsperadas.filter(
+        (c) => c !== 'actividadAnualAnterior',
+      );
     }
 
     // 🔹 Extraemos las categorías completadas en Situacion Patrimonial e Interes
@@ -424,17 +535,20 @@ export class DeclaracionesService {
     const interes = declaracion.declaracion?.interes || {};
 
     const categoriasCompletadas = [
-      ...Object.keys(situacion).filter(key => situacion[key] != null),
-      ...Object.keys(interes).filter(key => interes[key] != null)
+      ...Object.keys(situacion).filter((key) => situacion[key] != null),
+      ...Object.keys(interes).filter((key) => interes[key] != null),
     ];
 
     // 🔹 Calculamos las faltantes
     const faltantes = categoriasEsperadas.filter(
-      categoria => !categoriasCompletadas.includes(categoria)
+      (categoria) => !categoriasCompletadas.includes(categoria),
     );
 
     const progreso = Math.round(
-      (categoriasCompletadas.filter(c => categoriasEsperadas.includes(c)).length / categoriasEsperadas.length) * 100
+      (categoriasCompletadas.filter((c) => categoriasEsperadas.includes(c))
+        .length /
+        categoriasEsperadas.length) *
+        100,
     );
 
     const completa = faltantes.length === 0;
@@ -447,6 +561,4 @@ export class DeclaracionesService {
       tipoFormato,
     };
   }
-
-
 }
