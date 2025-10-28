@@ -63,7 +63,7 @@ export class UsuariosService {
     };
   }
 
-  async findById(id: string): Promise<UsuarioDocumento> {
+  async findById(id: string | Types.ObjectId ): Promise<UsuarioDocumento> {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('ID de usuario no válido');
     }
