@@ -107,7 +107,12 @@ export class ActividadAnualAnterior extends Document {
   @Prop()
   fechaConclusion: string;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({
+    type: () => Monto,
+    required: function () {
+      return this.servidorPublicoAnioAnterior === true;
+    },
+  })
   remuneracionNetaCargoPublico: Monto;
 
   @Prop({ type: () => Monto })
@@ -128,17 +133,29 @@ export class ActividadAnualAnterior extends Document {
   @Prop({ type: () => OtrosIngresos })
   otrosIngresos: OtrosIngresos;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({
+    type: () => Monto,
+    required: function () {
+      return this.servidorPublicoAnioAnterior === true;
+    },
+  })
   ingresoNetoAnualDeclarante: Monto;
 
   @Prop({ type: () => Monto })
   ingresoNetoAnualParejaDependiente: Monto;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({
+    type: () => Monto,
+    required: function () {
+      return this.servidorPublicoAnioAnterior === true;
+    },
+  })
   totalIngresosNetosAnuales: Monto;
 
   @Prop()
   aclaracionesObservaciones: string;
 }
 
-export const ActividadAnualAnteriorSchema = SchemaFactory.createForClass(ActividadAnualAnterior);
+export const ActividadAnualAnteriorSchema = SchemaFactory.createForClass(
+  ActividadAnualAnterior,
+);
