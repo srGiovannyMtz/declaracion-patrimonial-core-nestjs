@@ -1,5 +1,5 @@
-import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -10,6 +10,16 @@ export class RolesGuard implements CanActivate {
     if (!roles) return true;
 
     const { user } = context.switchToHttp().getRequest();
-    return roles.some(role => user.roles.includes(role));
+    const userRoles = Array.isArray(user?.roles) ? user.roles : [];
+
+    return roles.some((requiredRole) =>
+      userRoles.some((currentRole: string | { clave?: string }) => {
+        if (typeof currentRole === 'string') {
+          return currentRole === requiredRole;
+        }
+
+        return currentRole?.clave === requiredRole;
+      }),
+    );
   }
 }
