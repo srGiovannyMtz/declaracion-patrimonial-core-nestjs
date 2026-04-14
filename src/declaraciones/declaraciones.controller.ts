@@ -63,6 +63,12 @@ export class DeclaracionesController {
     return this.declaracionesService.filtrarDeclaracionesAvanzado(rest, page, limit);
   }
 
+  @Post("transparencia")
+  async transparencia(@Body() filtros: any) {
+    const { page = 1, limit = 10, ...rest } = filtros;
+    return this.declaracionesService.filtrarDeclaracionesTransparencia(rest, page, limit);
+  }
+
   @Patch('finalizar')
   @ApiOperation({ summary: 'Finalizar o cambiar estatus de una declaración' })
   @ApiResponse({

@@ -1,6 +1,4 @@
-import { IsArray, IsDate, IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-validator';
-import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
-import { PermisosUsuarioEnum } from 'src/_utils/enum/permisosUsuario.enum';
+import { IsArray, IsDate, IsEmail, IsNotEmpty, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CrearUsuarioDTO {
@@ -41,10 +39,10 @@ export class CrearUsuarioDTO {
   readonly tomaPosesion: Date;
 
   @IsArray()
-  @IsEnum(RolesUsuarioEnum, { each: true })
-  readonly roles: RolesUsuarioEnum[];
+  @IsString({ each: true })
+  readonly roles: string[];
 
   @IsArray()
-  @IsEnum(PermisosUsuarioEnum, { each: true })
-  readonly permisos: PermisosUsuarioEnum[];
+  @IsString({ each: true })
+  readonly permisos: string[];
 }
