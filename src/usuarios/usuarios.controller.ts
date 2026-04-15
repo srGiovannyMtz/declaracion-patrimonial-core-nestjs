@@ -96,7 +96,6 @@ export class UsuariosController {
     description: 'Límite de resultados por página (por defecto: 10)',
   })
   findAll(@Query('page') page = 1, @Query('limit') limit = 10) {
-    console.log('findAll');
     return this.usuariosService.findAll(page, limit);
   }
 
