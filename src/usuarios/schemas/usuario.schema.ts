@@ -1,7 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, FilterQuery, Query, Types, UpdateQuery } from 'mongoose';
-import { PermisosUsuarioEnum } from 'src/_utils/enum/permisosUsuario.enum';
-import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
+
 
 export type UsuarioDocumento = Usuario & Document;
 
@@ -38,11 +37,11 @@ export class Usuario {
     @Prop({ required: true })
     tomaPosesion: Date;
 
-    @Prop({ required: true, enum: RolesUsuarioEnum, type: [String] })
-    roles: RolesUsuarioEnum[];
+    @Prop({ required: true, type: [String] })
+    roles: string[];
 
-    @Prop({ required: true, enum: PermisosUsuarioEnum, type: [String] })
-    permisos: PermisosUsuarioEnum[];
+    @Prop({ required: true, type: [String] })
+    permisos: string[];
 
 }
 

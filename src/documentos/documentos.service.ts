@@ -10,6 +10,7 @@ import { Declaracion, DeclaracionDocumento } from 'src/declaraciones/schemas/dec
 import { MediaService } from 'src/media/media.service';
 import { CreateMediaDto } from 'src/media/dto/create-media.dto';
 import { Media } from 'src/media/schemas/media.schema';
+import { generateDeclarationHtml, DeclarationPdfData } from 'src/declaraciones/pdf/declaration-pdf.generator';
 
 @Injectable()
 export class DocumentosService {
@@ -165,6 +166,37 @@ export class DocumentosService {
     }
 
     if (deletedCount > 0) {
+    }
+  }
+
+  async generateDeclaracionPdfBuffer(data: DeclarationPdfData, transparency: boolean = false): Promise<Buffer> {
+    const htmlContent = generateDeclarationHtml(data, transparency);
+
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    });
+
+    try {
+      const page = await browser.newPage();
+      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+
+      const folio = data.declaracion?.metadata?.folio || '';
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        landscape: true,
+        printBackground: true,
+        margin: {
+          top: '1.5cm',
+          right: '2cm',
+          bottom: '1.5cm',
+          left: '2cm',
+        },
+      });
+
+      return pdfBuffer;
+    } finally {
+      await browser.close();
     }
   }
 }

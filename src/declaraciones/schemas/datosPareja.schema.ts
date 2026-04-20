@@ -11,7 +11,7 @@ export class DatosPareja extends Document {
   @Prop({ required: true })
   ninguno: boolean;
 
-  @Prop({ enum: ['AGREGAR', 'MODIFICAR', 'SIN_CAMBIOS', 'BAJA'], required: true })
+  @Prop({ enum: ['AGREGAR', 'MODIFICAR', 'SIN_CAMBIOS', 'BAJA'] })
   tipoOperacion: string;
 
   @Prop()
@@ -29,7 +29,7 @@ export class DatosPareja extends Document {
   @Prop()
   rfc: string;
 
-  @Prop({ enum: ['CONYUGE', 'CONCUBINA_CONCUBINARIO_UNION_LIBRE', 'SOCIEDAD_DE_CONVIVENCIA'], required: true })
+  @Prop({ enum: ['CONYUGE', 'CONCUBINA_CONCUBINARIO_UNION_LIBRE', 'SOCIEDAD_DE_CONVIVENCIA'] })
   relacionConDeclarante: string;
 
   @Prop()
@@ -44,7 +44,7 @@ export class DatosPareja extends Document {
   @Prop()
   habitaDomicilioDeclarante: boolean;
 
-  @Prop({ enum: ['MEXICO', 'EXTRANJERO', 'SE_DESCONOCE'], required: true })
+  @Prop({ enum: ['MEXICO', 'EXTRANJERO', 'SE_DESCONOCE'] })
   lugarDondeReside: string;
 
   @Prop({ type: () => DomicilioMexico })
