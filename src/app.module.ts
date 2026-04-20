@@ -14,6 +14,7 @@ import { join } from 'path';
 import { MailsModule } from './mails/mails.module';
 import { AuditoriasModule } from './auditorias/auditorias.module';
 import { MediaModule } from './media/media.module';
+import { ReportesModule } from './reportes/reportes.module';
 
 @Module({
   imports: [
@@ -39,7 +40,8 @@ import { MediaModule } from './media/media.module';
     DocumentosModule,
     MailsModule,
     AuditoriasModule,
-    MediaModule
+    MediaModule,
+    ReportesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

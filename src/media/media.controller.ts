@@ -23,6 +23,7 @@ import { Response, Request } from 'express';
 import { MediaService } from './media.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { MediaResponseDto } from './dto/media-response.dto';
+import { MEDIA_ASSOCIATED_MODELS } from './constants/media-associated-model.constants';
 import {
   ApiTags,
   ApiOperation,
@@ -92,7 +93,7 @@ export class MediaController {
         },
         associatedModel: {
           type: 'string',
-          example: 'Hoja de percepción',
+          example: MEDIA_ASSOCIATED_MODELS.HOJA_PERCEPCION,
           description: 'Tipo de recurso asociado',
         },
         description: {
@@ -199,7 +200,7 @@ export class MediaController {
 
     const createMediaDto: CreateMediaDto = {
       usuarioId: authenticatedUserId,
-      associatedModel: 'Usuario',
+      associatedModel: MEDIA_ASSOCIATED_MODELS.USUARIO,
     };
 
     const media = await this.mediaService.uploadFile(file, createMediaDto);

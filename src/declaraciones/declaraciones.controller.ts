@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
   Res,
+  Req,
   NotFoundException,
 } from '@nestjs/common';
 import { DeclaracionesService } from './declaraciones.service';
@@ -23,7 +24,7 @@ import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { FinalizarDeclaracionDto } from './dto/finalizar-declaracion.dto';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
 import { DocumentosService } from 'src/documentos/documentos.service';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { UsuariosService } from 'src/usuarios/usuarios.service';
 import { DeclaracionDocumento } from './schemas/declaracion.schema';
 import {
@@ -31,6 +32,8 @@ import {
   OwnerPolicyStrategy,
 } from 'src/auth/decorators/owner-policy.decorator';
 import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
+import { MediaService } from 'src/media/media.service';
+import { DocumentosIngresosResponseDto } from './dto/documentos-ingresos-response.dto';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -38,6 +41,7 @@ export class DeclaracionesController {
     private readonly declaracionesService: DeclaracionesService,
     private readonly documentosService: DocumentosService,
     private readonly usuariosService: UsuariosService,
+    private readonly mediaService: MediaService,
   ) {}
 
   @Get('/filtro')
@@ -76,6 +80,44 @@ export class DeclaracionesController {
   })
   findById(@Param('id') id: string) {
     return this.declaracionesService.findById(id);
+  }
+
+  @Get(':id/documentos-ingresos')
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
+    param: 'id',
+  })
+  @ApiOperation({
+    summary: 'Obtener documentos de ingresos vinculados a una declaración',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID de la declaración',
+    example: '64f1a2b3c7d8e9f0a1b2c3d4',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Documentos de ingresos obtenidos exitosamente',
+    type: DocumentosIngresosResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'No tienes permisos para acceder a esta declaración',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Declaración no encontrada',
+  })
+  async getDocumentosIngresosByDeclaracion(
+    @Param('id') declaracionId: string,
+    @Req() req: Request,
+  ) {
+    const media =
+      await this.mediaService.getIngresoMediaByDeclaracionId(declaracionId);
+    const baseUrl = `${req.protocol}://${req.get('host')}/api`;
+
+    return new DocumentosIngresosResponseDto(media, baseUrl);
   }
 
   @Get('usuario/:num_empleado/paginado')
