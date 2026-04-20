@@ -12,7 +12,7 @@ export interface RowOptions {
 export function row(label: string, value: string | null | undefined, opts?: RowOptions): string {
   let displayValue: string;
   if (opts?.transparency && opts?.censored) {
-    displayValue = '<div style="background-color:white;color:white;">XXXXXXXXXXXXXXXXXXXXXXXXXXXXX</div>';
+    displayValue = '<div style="background-color:#dadada;color:#dadada;">XXXXXXXXXXXXXXXXXXXXXXXXXXXXX</div>';
   } else {
     displayValue = value ?? '<em>Sin responder</em>';
   }
@@ -83,8 +83,7 @@ export function seccionCensurada(): string {
     border-radius: 3px;
     padding: 8px 12px;
     margin: 4px 0 0.3cm 0;
-    background-color: #f5f5f5;
-    font-style: italic;
+    background-color: #dadada;
     color: #555;
     font-size: 9pt;
   ">Los datos contenidos en esta sección no son públicos.</div>`;
@@ -108,7 +107,7 @@ export function isTitularDeclarante(titulares: any[]): boolean {
  * Se usa cuando un registro específico no es público en modo transparencia.
  */
 export function itemCensurado(): string {
-  return `<tr><td colspan="2" style="font-style: italic; color: #555; font-size: 9pt; padding: 6px 5px; background-color: #f5f5f5;">Los datos de este registro no son públicos.</td></tr>`;
+  return `<tr><td colspan="2" style="font-style: italic; color: #555; font-size: 9pt; padding: 6px 5px; background-color: #dadada;">Los datos de este registro no son públicos.</td></tr>`;
 }
 
 /**

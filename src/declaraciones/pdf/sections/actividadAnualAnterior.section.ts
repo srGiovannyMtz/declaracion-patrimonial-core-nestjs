@@ -67,12 +67,12 @@ export function renderActividadAnualAnterior(data: any, color: string, opts: Row
   // Totales
   let totals = '';
   totals += row('Ingreso Neto Anual Declarante', formatMonto(data.ingresoNetoAnualDeclarante), opts);
-  totals += row('Ingreso Neto Anual Pareja/Dependiente', formatMonto(data.ingresoNetoAnualParejaDependiente), opts);
+  totals += row('Ingreso Neto Anual Pareja/Dependiente', formatMonto(data.ingresoNetoAnualParejaDependiente), { ...opts, censored: true });
   totals += row('Total Ingresos Netos Anuales', formatMonto(data.totalIngresosNetosAnuales), opts);
   html += `<table class="table"><tbody>${totals}</tbody></table>`;
 
   if (data.aclaracionesObservaciones) {
-    html += `<table class="table"><tbody>${row('Aclaraciones / Observaciones', data.aclaracionesObservaciones, opts)}</tbody></table>`;
+    html += `<table class="table"><tbody>${row('Aclaraciones / Observaciones', data.aclaracionesObservaciones, { ...opts, censored: true })}</tbody></table>`;
   }
 
   return html;

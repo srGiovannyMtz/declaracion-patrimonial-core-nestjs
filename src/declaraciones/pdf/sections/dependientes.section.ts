@@ -3,7 +3,7 @@ import { row, sectionHeader, categoryTitle, ningunoText, seccionNoCompletada, se
 export function renderDependientes(data: any, color: string, opts: RowOptions): string {
 
     if (opts?.transparency) {
-      return sectionHeader('Datos de la Pareja', color) + seccionCensurada();
+      return sectionHeader('Dependientes Económicos', color) + seccionCensurada();
     }
   
   if (!data) return sectionHeader('Dependientes Económicos', color) + seccionNoCompletada();

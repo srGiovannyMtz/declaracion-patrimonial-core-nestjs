@@ -17,7 +17,9 @@ export function renderParticipacionDecisiones(data: any, color: string, opts: Ro
   } else {
     for (let i = 0; i < items.length; i++) {
       const p = items[i];
-      let rows = questionnaireHeader(`Participación ${i + 1}`, p.nombreInstitucion ?? '', color);
+      const censurarInstitucion = opts?.transparency;
+      const subtitulo = censurarInstitucion ? 'Institución' : p.nombreInstitucion ?? '';
+      let rows = questionnaireHeader(`Participación ${i + 1}`, subtitulo, color);
       if (opts?.transparency && p.tipoRelacion !== 'DECLARANTE') {
         rows += itemCensurado();
         rows += questionnaireFooter(color);
@@ -26,6 +28,7 @@ export function renderParticipacionDecisiones(data: any, color: string, opts: Ro
       }
       rows += row('Tipo de Operación', p.tipoOperacion, opts);
       rows += row('Tipo de Relación', p.tipoRelacion, opts);
+      rows += row('Nombre de la Institución', p.nombreInstitucion, censurarInstitucion ? { ...opts, censored: true } : opts);
       rows += row('Tipo de Institución', catalogValue(p.tipoInstitucion), opts);
       rows += row('RFC', p.rfc, { ...opts, censored: true });
       rows += row('Puesto / Rol', p.puestoRol, opts);

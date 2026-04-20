@@ -16,7 +16,7 @@ export function renderDatosGenerales(data: any, color: string, opts: RowOptions)
     row('Correo electrónico personal/alterno', data.correoElectronico?.personal, { ...opts, censored: true }),
     row('Número telefónico de casa', data.telefono?.casa, { ...opts, censored: true }),
     row('Número celular personal', data.telefono?.celularPersonal, { ...opts, censored: true }),
-    row('Situación personal/estado civil', catalogValue(data.situacionPersonalEstadoCivil), opts),
+    row('Situación personal/estado civil', catalogValue(data.situacionPersonalEstadoCivil), { ...opts, censored: true }),
     row('Régimen Matrimonial', catalogValue(data.regimenMatrimonial), { ...opts, censored: true }),
     row('País de Nacimiento', data.paisNacimiento, { ...opts, censored: true }),
     row('Nacionalidad', data.nacionalidad, { ...opts, censored: true }),

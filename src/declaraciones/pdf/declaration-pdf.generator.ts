@@ -78,6 +78,18 @@ function formatDateShort(date: Date | string | null | undefined): string {
   }
 }
 
+function loadImageBase64(file: string): string {
+  try {
+    const imgPath = path.join(process.cwd(), 'public', 'img', file);
+    const ext = path.extname(file).replace('.', '').toLowerCase();
+    const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const b64 = fs.readFileSync(imgPath).toString('base64');
+    return `data:${mime};base64,${b64}`;
+  } catch {
+    return '';
+  }
+}
+
 function loadFontFace(file: string, weight: number, style: string): string {
   try {
     const fontPath = path.join(process.cwd(), 'public', 'fonts', 'CoreRhino', file);
@@ -112,7 +124,7 @@ function getBaseStyles(baseUrl: string): string {
     html { -webkit-print-color-adjust: exact; }
     body { font-family: 'CoreRhino', sans-serif; margin: 0; padding: 0; font-size: 10pt; }
     @page { size: A4 landscape; margin: 1.5cm 2cm; }
-    .table { width: 100%; border-collapse: collapse; background-color: #dadada;  border: none; }
+    .table { width: 100%; border-collapse: collapse; background-color: transparent; border: none; }
     .td-label { width: 50%; text-align: left; padding: 3px 5px; font-weight: bold; font-size: 9pt; border: none; }
     .td-value { width: 50%; text-align: left; padding: 3px 5px; font-size: 9pt; border: none; }
     h1 { margin: 0.5cm 0 0.0 0; }
@@ -133,7 +145,7 @@ export function generateDeclarationHtml(data: DeclarationPdfData, transparency: 
   const { declaracion, usuario, declaracionId, year, createdAt, finalizedAt, estatusDeclaracion, metadata } = data;
 
   const baseUrl = process.env.APP_URL || 'http://localhost:3001';
-  const cintilloUrl = `${baseUrl}/img/titulo-contraloria.png`;
+  const encabezadoSrc = loadImageBase64('tlj_logotlajo_declaracion_encabezado.png');
 
   const opts: RowOptions = { transparency };
 
@@ -149,7 +161,7 @@ export function generateDeclarationHtml(data: DeclarationPdfData, transparency: 
   // Header del documento
   const documentHeader = `
     <div style="width: 100%; margin-bottom: 0.4cm;">
-      <img src="${cintilloUrl}" style="width: 100%; display: block;" />
+      <img src="${encabezadoSrc}" style="width: 100%; display: block;" />
     </div>
     <h1 style="text-align: center; font-size: 14pt; margin-bottom: 0.3cm;">
       Declaración ${metadata?.tipo ?? ''}
