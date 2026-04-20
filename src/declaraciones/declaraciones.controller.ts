@@ -34,6 +34,7 @@ import {
 import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
 import { MediaService } from 'src/media/media.service';
 import { DocumentosIngresosResponseDto } from './dto/documentos-ingresos-response.dto';
+import { DeclarationPdfData } from './pdf/declaration-pdf.generator';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
