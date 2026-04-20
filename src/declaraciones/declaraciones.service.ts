@@ -3,6 +3,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { UpdateDeclaracioneDto } from './dto/update-declaracione.dto';
@@ -291,6 +292,7 @@ export class DeclaracionesService {
       const resp = await this.declaracionModel.findById(idTmp).exec();
       return resp;
     } catch (error) {
+      Logger.error(error);
       throw error;
     }
   }

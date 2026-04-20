@@ -14,15 +14,16 @@ import {
   ParseFilePipe,
   MaxFileSizeValidator,
   FileTypeValidator,
-  HttpStatus,
   Req,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response, Request } from 'express';
 import { MediaService } from './media.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { MediaResponseDto } from './dto/media-response.dto';
+import { MEDIA_ASSOCIATED_MODELS } from './constants/media-associated-model.constants';
 import {
   ApiTags,
   ApiOperation,
@@ -34,27 +35,39 @@ import {
   ApiBearerAuth,
   ApiProperty,
 } from '@nestjs/swagger';
-import { create } from 'domain';
+import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
+import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
+import {
+  OwnerPolicy,
+  OwnerPolicyStrategy,
+} from 'src/auth/decorators/owner-policy.decorator';
+
+type AuthenticatedRequest = Request & {
+  user?: {
+    id?: string;
+  };
+};
 
 class UploadSimpleDto {
   @ApiProperty({
     description: 'ID del usuario que sube el archivo',
     example: '507f1f77bcf86cd799439011',
-    required: true,
+    required: false,
   })
-  usuarioId: string;
+  usuarioId?: string;
 }
 
 @ApiTags('Media - Gestión de Archivos')
 @ApiBearerAuth()
 @Controller('media')
 export class MediaController {
-  constructor(private readonly mediaService: MediaService) { }
+  constructor(private readonly mediaService: MediaService) {}
 
   @Post('upload')
   @ApiOperation({
     summary: 'Subir archivo con metadata completa',
-    description: 'Endpoint para subir archivos con información completa de asociación'
+    description:
+      'Endpoint para subir archivos con información completa de asociación',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -65,12 +78,13 @@ export class MediaController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'Archivo a subir'
+          description: 'Archivo a subir',
         },
         usuarioId: {
           type: 'string',
           example: '689ba14c66e4bdecb37e4efc',
-          description: 'ID del usuario'
+          description:
+            'ID del usuario (opcional, ignorado porque se usa el usuario autenticado)',
         },
         associatedId: {
           type: 'string',
@@ -79,16 +93,16 @@ export class MediaController {
         },
         associatedModel: {
           type: 'string',
-          example: 'Hoja de percepción',
+          example: MEDIA_ASSOCIATED_MODELS.HOJA_PERCEPCION,
           description: 'Tipo de recurso asociado',
         },
         description: {
           type: 'string',
           example: 'Descripción del archivo',
-        }
+        },
       },
-      required: ['file', 'usuarioId']
-    }
+      required: ['file'],
+    },
   })
   @ApiResponse({
     status: 201,
@@ -107,6 +121,7 @@ export class MediaController {
     status: 415,
     description: 'Tipo de archivo no soportado',
   })
+  @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file'))
   async uploadFile(
     @UploadedFile(
@@ -114,25 +129,29 @@ export class MediaController {
         validators: [
           new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10MB
           new FileTypeValidator({
-            fileType: /.(pdf|doc|docx|jpg|jpeg|png|xlsx|xls|txt|ppt|pptx)$/
+            fileType: /.(pdf|doc|docx|jpg|jpeg|png|xlsx|xls|txt|ppt|pptx)$/,
           }),
         ],
       }),
     )
     file: Express.Multer.File,
     @Body() body: any,
-    @Req() req: Request,
+    @Req() req: AuthenticatedRequest,
   ) {
+    const authenticatedUserId = req.user?.id;
+
+    if (!authenticatedUserId) {
+      throw new BadRequestException(
+        'No se pudo identificar al usuario autenticado',
+      );
+    }
+
     const createMediaDto: CreateMediaDto = {
-      usuarioId: body.usuarioId,
+      usuarioId: authenticatedUserId,
       associatedId: body.associatedId || undefined,
       associatedModel: body.associatedModel || undefined,
       description: body.description || undefined,
     };
-
-    if (!createMediaDto.usuarioId) {
-      throw new BadRequestException('El usuarioId es requerido');
-    }
 
     const media = await this.mediaService.uploadFile(file, createMediaDto);
     const baseUrl = `${req.protocol}://${req.get('host')}/api`;
@@ -140,18 +159,20 @@ export class MediaController {
     return {
       success: true,
       message: 'Archivo subido correctamente',
-      data: new MediaResponseDto(media, baseUrl)
+      data: new MediaResponseDto(media, baseUrl),
     };
   }
 
   @Post('upload-simple')
   @ApiOperation({
     summary: 'Subida rápida de archivo',
-    description: 'Endpoint simplificado para subir archivos solo con usuarioId'
+    description:
+      'Endpoint simplificado para subir archivos usando el usuario autenticado',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
-    description: 'Archivo y ID de usuario',
+    description:
+      'Archivo (usuarioId es opcional y se ignora porque se usa el token)',
     type: UploadSimpleDto,
   })
   @ApiResponse({
@@ -161,21 +182,25 @@ export class MediaController {
   })
   @ApiResponse({
     status: 400,
-    description: 'UsuarioId requerido o archivo inválido',
+    description: 'Usuario autenticado no identificado o archivo inválido',
   })
+  @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file'))
   async uploadSimple(
     @UploadedFile() file: Express.Multer.File,
-    @Body('usuarioId') usuarioId: string,
-    @Req() req: Request,
+    @Req() req: AuthenticatedRequest,
   ) {
-    if (!usuarioId) {
-      throw new Error('El usuarioId es requerido');
+    const authenticatedUserId = req.user?.id;
+
+    if (!authenticatedUserId) {
+      throw new BadRequestException(
+        'No se pudo identificar al usuario autenticado',
+      );
     }
 
     const createMediaDto: CreateMediaDto = {
-      usuarioId,
-      associatedModel: 'Usuario',
+      usuarioId: authenticatedUserId,
+      associatedModel: MEDIA_ASSOCIATED_MODELS.USUARIO,
     };
 
     const media = await this.mediaService.uploadFile(file, createMediaDto);
@@ -184,14 +209,14 @@ export class MediaController {
     return {
       success: true,
       message: 'Archivo subido correctamente',
-      data: new MediaResponseDto(media, baseUrl)
+      data: new MediaResponseDto(media, baseUrl),
     };
   }
 
   @Get('file/:id')
   @ApiOperation({
     summary: 'Descargar archivo',
-    description: 'Descarga el archivo con cabeceras para descarga'
+    description: 'Descarga el archivo con cabeceras para descarga',
   })
   @ApiParam({
     name: 'id',
@@ -214,7 +239,12 @@ export class MediaController {
     status: 404,
     description: 'Archivo no encontrado',
   })
-  async getFile(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.MEDIA_ID_PARAM, param: 'id' })
+  async getFile(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const { buffer, media } = await this.mediaService.getFile(id);
 
     res.set({
@@ -229,7 +259,7 @@ export class MediaController {
   @Get('preview/:id')
   @ApiOperation({
     summary: 'Vista previa del archivo',
-    description: 'Muestra el archivo en el navegador (preview)'
+    description: 'Muestra el archivo en el navegador (preview)',
   })
   @ApiParam({
     name: 'id',
@@ -258,7 +288,12 @@ export class MediaController {
     status: 404,
     description: 'Archivo no encontrado',
   })
-  async previewFile(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.MEDIA_ID_PARAM, param: 'id' })
+  async previewFile(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const { buffer, media } = await this.mediaService.getFile(id);
     res.set({
       'Content-Type': media.mimeType,
@@ -272,7 +307,7 @@ export class MediaController {
   @Get('info/:id')
   @ApiOperation({
     summary: 'Obtener información del archivo',
-    description: 'Retorna la metadata del archivo sin descargarlo'
+    description: 'Retorna la metadata del archivo sin descargarlo',
   })
   @ApiParam({
     name: 'id',
@@ -288,20 +323,25 @@ export class MediaController {
     status: 404,
     description: 'Archivo no encontrado',
   })
-  async getMediaInfo(@Param('id') id: string, @Req() req: Request) {
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.MEDIA_ID_PARAM, param: 'id' })
+  async getMediaInfo(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
     const media = await this.mediaService.getMediaInfo(id);
     const baseUrl = `${req.protocol}://${req.get('host')}`;
 
     return {
       success: true,
-      data: new MediaResponseDto(media, baseUrl)
+      data: new MediaResponseDto(media, baseUrl),
     };
   }
 
   @Get('user/:usuarioId')
   @ApiOperation({
     summary: 'Obtener archivos de un usuario',
-    description: 'Lista todos los archivos subidos por un usuario específico'
+    description: 'Lista todos los archivos subidos por un usuario específico',
   })
   @ApiParam({
     name: 'usuarioId',
@@ -342,18 +382,23 @@ export class MediaController {
       },
     },
   })
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.USER_ID_PARAM,
+    param: 'usuarioId',
+  })
   async getUserMedia(
     @Param('usuarioId') usuarioId: string,
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
-    @Req() req: Request,
+    @Req() req: AuthenticatedRequest,
   ) {
     const mediaList = await this.mediaService.getUserMedia(usuarioId);
     const baseUrl = `${req.protocol}://${req.get('host')}`;
 
     return {
       success: true,
-      data: mediaList.map(media => new MediaResponseDto(media, baseUrl)),
+      data: mediaList.map((media) => new MediaResponseDto(media, baseUrl)),
       pagination: {
         page: parseInt(page as any),
         limit: parseInt(limit as any),
@@ -365,7 +410,8 @@ export class MediaController {
   @Delete(':id')
   @ApiOperation({
     summary: 'Eliminar archivo',
-    description: 'Elimina un archivo tanto físicamente como de la base de datos'
+    description:
+      'Elimina un archivo tanto físicamente como de la base de datos',
   })
   @ApiParam({
     name: 'id',
@@ -387,11 +433,13 @@ export class MediaController {
     status: 404,
     description: 'Archivo no encontrado',
   })
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.MEDIA_ID_PARAM, param: 'id' })
   async deleteMedia(@Param('id') id: string) {
     await this.mediaService.deleteMedia(id);
     return {
       success: true,
-      message: 'Archivo eliminado correctamente'
+      message: 'Archivo eliminado correctamente',
     };
   }
 }

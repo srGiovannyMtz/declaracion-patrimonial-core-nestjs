@@ -1,10 +1,28 @@
 // src/media/media.service.ts
-import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Media } from './schemas/media.schema';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { StorageService } from 'src/_utils/storage/storage.service';
+import {
+  INGRESOS_ASSOCIATED_MODELS,
+  MEDIA_ASSOCIATED_MODELS,
+  MEDIA_ASSOCIATED_MODEL_VALUES,
+  MediaAssociatedModel,
+  toCanonicalAssociatedModel,
+} from './constants/media-associated-model.constants';
+
+export type IngresosMediaByDeclaracion = {
+  hojaPercepcion: Media | null;
+  hojaDeclaracion: Media | null;
+};
 
 @Injectable()
 export class MediaService {
@@ -14,19 +32,26 @@ export class MediaService {
   ) {}
 
   async uploadFile(
-    file: Express.Multer.File,  
-    createMediaDto: CreateMediaDto
+    file: Express.Multer.File,
+    createMediaDto: CreateMediaDto,
   ): Promise<Media> {
     try {
-
       if (!file) {
-        throw new Error('No se recibió ningún archivo');
+        throw new BadRequestException('No se recibió ningún archivo');
       }
 
-      const { filename, path } = await this.storageService.saveFile(
-        file.buffer, 
-        file.originalname
+      const associatedModel = this.resolveAssociatedModel(
+        createMediaDto.associatedModel,
       );
+      const associatedId = this.normalizeAssociatedId(
+        createMediaDto.associatedId,
+      );
+
+      const { filename, path } = await this.storageService.saveFile(
+        file.buffer,
+        file.originalname,
+      );
+
       const mediaData = {
         filename,
         path,
@@ -34,16 +59,54 @@ export class MediaService {
         mimeType: file.mimetype,
         size: file.size,
         usuarioId: createMediaDto.usuarioId,
-        associatedId: createMediaDto.associatedId,
-        associatedModel: createMediaDto.associatedModel || 'General',
+        associatedId,
+        associatedModel,
         description: createMediaDto.description,
       };
 
       const media = new this.mediaModel(mediaData);
       return await media.save();
     } catch (error) {
-      throw new InternalServerErrorException(`Error al subir el archivo: ${error.message}`);
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException(
+        `Error al subir el archivo: ${error.message}`,
+      );
     }
+  }
+
+  async getIngresoMediaByDeclaracionId(
+    declaracionId: string,
+  ): Promise<IngresosMediaByDeclaracion> {
+    const normalizedDeclaracionId = declaracionId.trim();
+
+    if (!Types.ObjectId.isValid(normalizedDeclaracionId)) {
+      throw new BadRequestException('ID de declaración no válido');
+    }
+
+    const mediaList = await this.mediaModel
+      .find({
+        associatedId: normalizedDeclaracionId,
+        associatedModel: { $in: INGRESOS_ASSOCIATED_MODELS },
+        status: 'active',
+      })
+      .sort({ createdAt: -1 })
+      .exec();
+
+    return {
+      hojaPercepcion:
+        mediaList.find(
+          (media) =>
+            media.associatedModel === MEDIA_ASSOCIATED_MODELS.HOJA_PERCEPCION,
+        ) ?? null,
+      hojaDeclaracion:
+        mediaList.find(
+          (media) =>
+            media.associatedModel === MEDIA_ASSOCIATED_MODELS.HOJA_DECLARACION,
+        ) ?? null,
+    };
   }
 
   async getFile(mediaId: string): Promise<{ buffer: Buffer; media: Media }> {
@@ -83,7 +146,47 @@ export class MediaService {
 
   async getMediaInfo(mediaId: string): Promise<Media> {
     const media = await this.mediaModel.findById(mediaId);
-    if (!media) { throw new NotFoundException('Archivo no encontrado') }
+    if (!media) {
+      throw new NotFoundException('Archivo no encontrado');
+    }
     return media;
+  }
+
+  private resolveAssociatedModel(
+    associatedModel?: string,
+  ): MediaAssociatedModel {
+    if (!associatedModel) {
+      return MEDIA_ASSOCIATED_MODELS.GENERAL;
+    }
+
+    const canonicalModel = toCanonicalAssociatedModel(associatedModel);
+
+    if (!canonicalModel) {
+      throw new BadRequestException(
+        `associatedModel no válido. Valores permitidos: ${MEDIA_ASSOCIATED_MODEL_VALUES.join(', ')}`,
+      );
+    }
+
+    return canonicalModel;
+  }
+
+  private normalizeAssociatedId(associatedId?: string): string | undefined {
+    if (!associatedId) {
+      return undefined;
+    }
+
+    const normalized = associatedId.trim();
+
+    if (normalized.length === 0) {
+      return undefined;
+    }
+
+    if (!Types.ObjectId.isValid(normalized)) {
+      throw new BadRequestException(
+        'associatedId no válido. Debe ser un ObjectId válido',
+      );
+    }
+
+    return normalized;
   }
 }

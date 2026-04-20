@@ -11,7 +11,8 @@ import {
   HttpCode,
   HttpStatus,
   Res,
-  NotFoundException
+  NotFoundException,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,7 +21,7 @@ import {
   ApiBody,
   ApiParam,
   ApiQuery,
-  ApiBearerAuth
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { UsuariosService } from './usuarios.service';
 import { CrearUsuarioDTO } from './dto/create-usuario.dto';
@@ -32,6 +33,15 @@ import { DocumentosService } from 'src/documentos/documentos.service';
 import { Response } from 'express';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
 import { ConfigService } from '@nestjs/config';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
+import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
+import { RolesGuard } from 'src/auth/guard/roles.guard';
+import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
+import {
+  OwnerPolicy,
+  OwnerPolicyStrategy,
+} from 'src/auth/decorators/owner-policy.decorator';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -41,40 +51,80 @@ export class UsuariosController {
     private readonly usuariosService: UsuariosService,
     private readonly documentosService: DocumentosService,
     private configService: ConfigService,
-  ) { }
+  ) {}
 
   @Post('crear-usuario')
-  @ApiOperation({ summary: 'Crear un nuevo usuario', description: 'Crea un nuevo usuario con contraseña generada automáticamente' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Crear un nuevo usuario',
+    description:
+      'Crea un nuevo usuario con contraseña generada automáticamente',
+  })
   @ApiResponse({ status: 201, description: 'Usuario creado correctamente' })
   @ApiResponse({ status: 400, description: 'Datos de entrada inválidos' })
-  @ApiResponse({ status: 409, description: 'El número de empleado o correo ya existen' })
+  @ApiResponse({
+    status: 409,
+    description: 'El número de empleado o correo ya existen',
+  })
   @ApiBody({ type: CrearUsuarioDTO })
   create(@Body() createUsuarioDto: CrearUsuarioDTO) {
     return this.usuariosService.create(createUsuarioDto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Obtener listado de usuarios', description: 'Obtiene un listado paginado de todos los usuarios' })
-  @ApiResponse({ status: 200, description: 'Listado de usuarios obtenido correctamente' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Página a obtener (por defecto: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Límite de resultados por página (por defecto: 10)' })
-  findAll(
-    @Query('page') page = 1,
-    @Query('limit') limit = 10
-  ) {
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Obtener listado de usuarios',
+    description: 'Obtiene un listado paginado de todos los usuarios',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de usuarios obtenido correctamente',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Página a obtener (por defecto: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Límite de resultados por página (por defecto: 10)',
+  })
+  findAll(@Query('page') page = 1, @Query('limit') limit = 10) {
     return this.usuariosService.findAll(page, limit);
   }
 
   @Get('buscar')
-  @ApiOperation({ summary: 'Buscar usuarios', description: 'Busca usuarios según criterios específicos' })
-  @ApiResponse({ status: 200, description: 'Resultados de búsqueda obtenidos correctamente' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Buscar usuarios',
+    description: 'Busca usuarios según criterios específicos',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Resultados de búsqueda obtenidos correctamente',
+  })
   @ApiQuery({ type: BuscarUsuariosDto })
   search(@Query() query: BuscarUsuariosDto) {
     return this.usuariosService.search(query);
   }
 
   @Get('numero-empleado/:num_empleado')
-  @ApiOperation({ summary: 'Obtener usuario por número de empleado', description: 'Obtiene los detalles de un usuario por su número de empleado' })
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.NUM_EMPLEADO_PARAM,
+    param: 'num_empleado',
+  })
+  @ApiOperation({
+    summary: 'Obtener usuario por número de empleado',
+    description: 'Obtiene los detalles de un usuario por su número de empleado',
+  })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   @ApiParam({ name: 'num_empleado', description: 'Número de empleado' })
@@ -86,19 +136,20 @@ export class UsuariosController {
   async descargarResponsiva(
     @Param('id') id: string,
     @Query('token') token: string,
-    @Res() res: Response
+    @Res() res: Response,
   ) {
     try {
       if (!token) {
         throw new NotFoundException('Token de descarga requerido');
       }
-      const pdfBuffer = await this.documentosService.getResponsivaByToken(token);
+      const pdfBuffer =
+        await this.documentosService.getResponsivaByToken(token);
       res.set({
         'Content-Type': 'application/pdf',
-        'Content-Disposition': 'attachment; filename="responsiva-inscripcion.pdf"',
+        'Content-Disposition':
+          'attachment; filename="responsiva-inscripcion.pdf"',
       });
       res.send(pdfBuffer);
-
     } catch (error) {
       console.error('Error en descargarResponsiva:', error);
       throw error;
@@ -106,7 +157,12 @@ export class UsuariosController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obtener usuario por ID', description: 'Obtiene los detalles de un usuario específico por su ID' })
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.USER_ID_PARAM, param: 'id' })
+  @ApiOperation({
+    summary: 'Obtener usuario por ID',
+    description: 'Obtiene los detalles de un usuario específico por su ID',
+  })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   @ApiParam({ name: 'id', description: 'ID del usuario' })
@@ -115,7 +171,12 @@ export class UsuariosController {
   }
 
   @Get('curp/:curp')
-  @ApiOperation({ summary: 'Obtener usuario por CURP', description: 'Obtiene los detalles de un usuario específico por su CURP' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Obtener usuario por CURP',
+    description: 'Obtiene los detalles de un usuario específico por su CURP',
+  })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   @ApiParam({ name: 'curp', description: 'CURP del usuario' })
@@ -124,19 +185,24 @@ export class UsuariosController {
   }
 
   @Patch(':id/generar-password')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
   @HttpCode(HttpStatus.OK)
   async generarPassword(
     @Param('id') id: string,
-    @Body() generarPasswordDto: GenerarPasswordDto
+    @Body() generarPasswordDto: GenerarPasswordDto,
   ) {
     try {
-      const result = await this.usuariosService.generarNuevoPassword(id, generarPasswordDto);
+      const result = await this.usuariosService.generarNuevoPassword(
+        id,
+        generarPasswordDto,
+      );
 
       const response: any = {
         success: true,
         usuario: result.usuario,
         password: result.password,
-        message: 'Password generado exitosamente'
+        message: 'Password generado exitosamente',
       };
 
       if (result.downloadToken) {
@@ -150,10 +216,21 @@ export class UsuariosController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Actualizar usuario', description: 'Actualiza los datos de un usuario existente' })
-  @ApiResponse({ status: 200, description: 'Usuario actualizado correctamente' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Actualizar usuario',
+    description: 'Actualiza los datos de un usuario existente',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Usuario actualizado correctamente',
+  })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
-  @ApiResponse({ status: 409, description: 'Conflicto con datos únicos (número empleado/correo)' })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflicto con datos únicos (número empleado/correo)',
+  })
   @ApiParam({ name: 'id', description: 'ID del usuario a actualizar' })
   @ApiBody({ type: UpdateUsuarioDto })
   update(@Param('id') id: string, @Body() updateUsuarioDto: UpdateUsuarioDto) {
@@ -161,7 +238,12 @@ export class UsuariosController {
   }
 
   @Patch(':id/estado')
-  @ApiOperation({ summary: 'Cambiar estado de usuario', description: 'Activa/desactiva un usuario (borrado lógico)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Cambiar estado de usuario',
+    description: 'Activa/desactiva un usuario (borrado lógico)',
+  })
   @ApiResponse({ status: 200, description: 'Estado del usuario actualizado' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   @ApiParam({ name: 'id', description: 'ID del usuario' })
@@ -171,7 +253,12 @@ export class UsuariosController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Eliminar usuario', description: 'Elimina un usuario (borrado lógico)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({
+    summary: 'Eliminar usuario',
+    description: 'Elimina un usuario (borrado lógico)',
+  })
   @ApiResponse({ status: 200, description: 'Usuario eliminado correctamente' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   @ApiParam({ name: 'id', description: 'ID del usuario a eliminar' })
@@ -180,17 +267,21 @@ export class UsuariosController {
   }
 
   @Patch(':id/cambiar-password')
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.USER_ID_PARAM, param: 'id' })
   @HttpCode(HttpStatus.OK)
   async cambiarPassword(
     @Param('id') id: string,
     @Body() cambiarPasswordDto: CambiarPasswordDto,
   ) {
-    const result = await this.usuariosService.cambiarPassword(id, cambiarPasswordDto);
+    const result = await this.usuariosService.cambiarPassword(
+      id,
+      cambiarPasswordDto,
+    );
     return {
       success: true,
       usuario: result.usuario,
       message: 'Password actualizado exitosamente',
     };
   }
-
 }
