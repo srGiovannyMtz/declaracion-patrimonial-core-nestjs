@@ -13,7 +13,7 @@ import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handleba
         secure: false,
         auth: {
           user: 'sadelgado@tlajomulco.gob.mx',
-          pass: 'Sagm1166',
+          pass: 'Sagm8004',
         },
       },
       defaults: {

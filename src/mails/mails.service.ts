@@ -9,7 +9,7 @@ export class MailsService {
     this.mailerService.sendMail({
       to: correo,
       from: 'sadelgado@tlajomulco.gob.mx',
-      subject: 'RESTABLECER CONSTRASEÑA CONFIANZA CIUDADANA',
+      subject: 'RESTABLECER CONTRASEÑA DECLARACIÓN DE PATRIMONIAL',
       template: 'reset-password',
       context: {
         link,
