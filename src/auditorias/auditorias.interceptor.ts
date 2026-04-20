@@ -10,7 +10,7 @@ import { AuditoriasService } from './auditorias.service';
 
 @Injectable()
 export class AuditoriaInterceptor implements NestInterceptor {
-  constructor(private readonly auditService: AuditoriasService) { }
+  constructor(private readonly auditService: AuditoriasService) {}
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
@@ -18,7 +18,11 @@ export class AuditoriaInterceptor implements NestInterceptor {
     const start = Date.now();
     const ip = this.getClientIp(request);
     const userAgent = request.get('user-agent') || '';
-    const usuario = request.user?.usuario.usuario || 'ACCION_SIN_AUTENTICACION';
+    const usuario =
+      request.user?.usuario?.usuario ??
+      request.user?.num_empleado ??
+      request.user?.email ??
+      'ACCION_SIN_AUTENTICACION';
 
     if (this.shouldExclude(request.url)) {
       return next.handle();
@@ -47,19 +51,24 @@ export class AuditoriaInterceptor implements NestInterceptor {
         const duration = Date.now() - start;
         const statusCode = err.getStatus ? err.getStatus() : 500;
 
-        this.auditService.createLog({
-          usuario,
-          ip,
-          user_agent: userAgent,
-          endpoint: request.url,
-          method: request.method,
-          params: this.sanitizeParams(request.query, request.body),
-          status_code: statusCode,
-          response_time: duration,
-          consulta: `ERROR: ${err.message}`,
-        }).catch((auditError) => {
-          console.error('Error creando log de auditoría (error):', auditError);
-        });
+        this.auditService
+          .createLog({
+            usuario,
+            ip,
+            user_agent: userAgent,
+            endpoint: request.url,
+            method: request.method,
+            params: this.sanitizeParams(request.query, request.body),
+            status_code: statusCode,
+            response_time: duration,
+            consulta: `ERROR: ${err.message}`,
+          })
+          .catch((auditError) => {
+            console.error(
+              'Error creando log de auditoría (error):',
+              auditError,
+            );
+          });
 
         return throwError(() => err);
       }),
@@ -83,7 +92,12 @@ export class AuditoriaInterceptor implements NestInterceptor {
 
   private sanitizeParams(query: any, body: any): any {
     const sanitized = JSON.parse(JSON.stringify({ ...query, ...body }));
-    const sensitiveKeys = ['password', 'token', 'access_token', 'refresh_token'];
+    const sensitiveKeys = [
+      'password',
+      'token',
+      'access_token',
+      'refresh_token',
+    ];
 
     const clean = (obj: any) => {
       for (const key in obj) {

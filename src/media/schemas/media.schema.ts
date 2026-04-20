@@ -1,5 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import {
+  MEDIA_ASSOCIATED_MODEL_VALUES,
+  MediaAssociatedModel,
+} from '../constants/media-associated-model.constants';
 
 @Schema({ timestamps: true })
 export class Media extends Document {
@@ -24,8 +28,8 @@ export class Media extends Document {
   @Prop({ type: Types.ObjectId, refPath: 'associatedModel' })
   associatedId: Types.ObjectId;
 
-  @Prop({ required: true })
-  associatedModel: string;
+  @Prop({ required: true, enum: MEDIA_ASSOCIATED_MODEL_VALUES })
+  associatedModel: MediaAssociatedModel;
 
   @Prop({ default: 'active' })
   status: string;

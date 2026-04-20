@@ -407,4 +407,8 @@ export class UsuariosService {
     });
   }
 
+  async findByGrupo(grupo: string) {
+    return this.usuarioModel.find({ grupo });
+  }
+
 }
