@@ -16,7 +16,7 @@ services:
       - declaracion_patrimonial_network
 
   db:
-    image: mongo:8.0
+    image: mongo:4.4
     restart: always
     container_name: declaracion_patrimonial_db_prod
     ports:

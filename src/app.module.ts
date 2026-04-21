@@ -15,6 +15,7 @@ import { MailsModule } from './mails/mails.module';
 import { AuditoriasModule } from './auditorias/auditorias.module';
 import { MediaModule } from './media/media.module';
 import { ReportesModule } from './reportes/reportes.module';
+import { CatalogoDependenciasModule } from './catalogo_dependencias/catalogo_dependencias.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { ReportesModule } from './reportes/reportes.module';
     AuditoriasModule,
     MediaModule,
     ReportesModule,
+    CatalogoDependenciasModule,
   ],
   controllers: [AppController],
   providers: [AppService],
