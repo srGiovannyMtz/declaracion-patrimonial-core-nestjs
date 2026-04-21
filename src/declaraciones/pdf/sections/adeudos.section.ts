@@ -28,9 +28,6 @@ export function renderAdeudos(data: any, color: string, opts: RowOptions): strin
         rows += row('Fecha de Adquisición', formatDate(a.fechaAdquisicion), opts);
         rows += row('Monto Original', formatMonto(a.montoOriginal), opts);
         rows += row('Saldo Insoluto Situación Actual', formatMonto(a.saldoInsolutoSituacionActual), { ...opts, censored: true });
-        rows += row('Saldo Insoluto Diciembre Anterior', formatMonto(a.saldoInsolutoDiciembreAnterior), { ...opts, censored: true });
-        rows += row('Saldo Insoluto Fecha Conclusión', formatMonto(a.saldoInsolutoFechaConclusion), { ...opts, censored: true });
-        rows += row('% Incremento / Decremento', a.porcentajeIncrementoDecremento != null ? `${a.porcentajeIncrementoDecremento}%` : null, { ...opts, censored: true });
         if (a.otorganteCredito) {
           const censurarOtorgante = opts?.transparency && a.otorganteCredito.tipoPersona === 'FISICA';
           rows += row('Otorgante - Tipo persona', a.otorganteCredito.tipoPersona, opts);

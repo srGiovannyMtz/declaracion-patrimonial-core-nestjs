@@ -1,114 +1,80 @@
 import { row, sectionHeader, categoryTitle, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, RowOptions } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
-function renderSubCategory(
-  title: string,
-  subData: { remuneracionTotal?: any; actividades?: any[]; servicios?: any[]; ingresos?: any[]; bienes?: any[] } | null,
-  color: string,
-  opts: RowOptions,
-  itemRenderer: (item: any) => string,
-): string {
-  if (!subData) return '';
-
-  let html = categoryTitle(title, color);
-  html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(subData.remuneracionTotal), opts)}</tbody></table>`;
-
-  const items = subData.actividades ?? subData.servicios ?? subData.ingresos ?? subData.bienes ?? [];
-  for (const item of items) {
-    html += questionnaireTable(itemRenderer(item));
-  }
-
-  return html;
-}
-
 export function renderIngresos(data: any, color: string, opts: RowOptions): string {
   if (!data) return sectionHeader('Ingresos Netos del Declarante', color) + seccionNoCompletada();
 
-  let html = sectionHeader('Ingresos Netos del Declarante', color);
+  let html = sectionHeader('Ingresos Netos del Declarante, Pareja y/o Dependientes Económicos', color);
 
-  // Remuneración por cargo público
+  // I. Remuneración mensual neta por cargo público
+  // II. Otros ingresos mensuales (total)
   let mainRows = '';
-  mainRows += row('Remuneración Mensual Cargo Público', formatMonto(data.remuneracionMensualCargoPublico), opts);
-  mainRows += row('Remuneración Anual Cargo Público', formatMonto(data.remuneracionAnualCargoPublico), opts);
-  mainRows += row('Remuneración Conclusión Cargo Público', formatMonto(data.remuneracionConclusionCargoPublico), opts);
-  mainRows += row('Otros Ingresos Mensuales Total', formatMonto(data.otrosIngresosMensualesTotal), opts);
-  mainRows += row('Otros Ingresos Anuales Total', formatMonto(data.otrosIngresosAnualesTotal), opts);
-  mainRows += row('Otros Ingresos Conclusión Total', formatMonto(data.otrosIngresosConclusionTotal), opts);
+  mainRows += row('I. Remuneración Mensual Neta del Declarante por Cargo Público', formatMonto(data.remuneracionMensualCargoPublico), opts);
+  mainRows += row('II. Otros Ingresos Mensuales del Declarante (suma II.1 al II.4)', formatMonto(data.otrosIngresosMensualesTotal), opts);
   html += `<table class="table"><tbody>${mainRows}</tbody></table>`;
 
-  // Subcategorías
-  html += renderSubCategory(
-    'Actividad Industrial, Comercial o Empresarial',
-    data.actividadIndustrialComercialEmpresarial,
-    color, opts,
-    (item) => {
-      let r = questionnaireHeader('Nombre / Razón Social', item.nombreRazonSocial ?? 'Sin dato', color);
+  // II.1 Actividad industrial, comercial y/o empresarial
+  const industrial = data.actividadIndustrialComercialEmpresarial;
+  if (industrial) {
+    html += categoryTitle('II.1 Actividad Industrial, Comercial y/o Empresarial (después de impuestos)', color);
+    html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(industrial.remuneracionTotal), opts)}</tbody></table>`;
+    for (const item of industrial.actividades ?? []) {
+      let r = questionnaireHeader('Empresa / Razón Social', item.nombreRazonSocial ?? 'Sin dato', color);
+      r += row('Nombre o Razón Social', item.nombreRazonSocial, opts);
       r += row('Tipo de Negocio', item.tipoNegocio, opts);
       r += row('Remuneración', formatMonto(item.remuneracion), opts);
       r += questionnaireFooter(color);
-      return r;
-    },
-  );
+      html += questionnaireTable(r);
+    }
+  }
 
-  html += renderSubCategory(
-    'Actividad Financiera',
-    data.actividadFinanciera,
-    color, opts,
-    (item) => {
-      let r = questionnaireHeader('Tipo de Instrumento', item.tipoInstrumento?.valor ?? item.tipoInstrumento ?? 'Sin dato', color);
+  // II.2 Actividad financiera
+  const financiera = data.actividadFinanciera;
+  if (financiera) {
+    html += categoryTitle('II.2 Actividad Financiera — Rendimientos o Ganancias (después de impuestos)', color);
+    html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(financiera.remuneracionTotal), opts)}</tbody></table>`;
+    for (const item of financiera.actividades ?? []) {
+      let r = questionnaireHeader('Instrumento', item.tipoInstrumento?.valor ?? item.tipoInstrumento ?? 'Sin dato', color);
+      r += row('Tipo de Instrumento que Generó el Rendimiento o Ganancia', item.tipoInstrumento?.valor ?? item.tipoInstrumento, opts);
       r += row('Remuneración', formatMonto(item.remuneracion), opts);
       r += questionnaireFooter(color);
-      return r;
-    },
-  );
+      html += questionnaireTable(r);
+    }
+  }
 
-  html += renderSubCategory(
-    'Servicios Profesionales',
-    data.serviciosProfesionales,
-    color, opts,
-    (item) => {
-      let r = questionnaireHeader('Tipo de Servicio', item.tipoServicio ?? 'Sin dato', color);
+  // II.3 Servicios profesionales
+  const servicios = data.serviciosProfesionales;
+  if (servicios) {
+    html += categoryTitle('II.3 Servicios Profesionales, Consejos, Consultorías y/o Asesorías (después de impuestos)', color);
+    html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(servicios.remuneracionTotal), opts)}</tbody></table>`;
+    for (const item of servicios.servicios ?? []) {
+      let r = questionnaireHeader('Servicio', item.tipoServicio ?? 'Sin dato', color);
+      r += row('Tipo de Servicio Prestado', item.tipoServicio, opts);
       r += row('Remuneración', formatMonto(item.remuneracion), opts);
       r += questionnaireFooter(color);
-      return r;
-    },
-  );
+      html += questionnaireTable(r);
+    }
+  }
 
-  html += renderSubCategory(
-    'Enajenación de Bienes',
-    data.enajenacionBienes,
-    color, opts,
-    (item) => {
-      let r = questionnaireHeader('Tipo de Bien Enajenado', item.tipoBienEnajenado ?? 'Sin dato', color);
-      r += row('Remuneración', formatMonto(item.remuneracion), opts);
-      r += questionnaireFooter(color);
-      return r;
-    },
-  );
-
-  html += renderSubCategory(
-    'Otros Ingresos',
-    data.otrosIngresos,
-    color, opts,
-    (item) => {
+  // II.4 Otros ingresos no considerados
+  const otros = data.otrosIngresos;
+  if (otros) {
+    html += categoryTitle('II.4 Otros Ingresos No Considerados en los Anteriores (después de impuestos)', color);
+    html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(otros.remuneracionTotal), opts)}</tbody></table>`;
+    for (const item of otros.ingresos ?? []) {
       let r = questionnaireHeader('Tipo de Ingreso', item.tipoIngreso ?? 'Sin dato', color);
+      r += row('Tipo de Ingreso (arrendamiento, regalía, sorteos, donaciones, etc.)', item.tipoIngreso, opts);
       r += row('Remuneración', formatMonto(item.remuneracion), opts);
       r += questionnaireFooter(color);
-      return r;
-    },
-  );
+      html += questionnaireTable(r);
+    }
+  }
 
-  // Totales
+  // Totales A, B, C
   let totalsRows = '';
-  totalsRows += row('Ingreso Mensual Neto Declarante', formatMonto(data.ingresoMensualNetoDeclarante), opts);
-  totalsRows += row('Ingreso Anual Neto Declarante', formatMonto(data.ingresoAnualNetoDeclarante), opts);
-  totalsRows += row('Ingreso Conclusión Neto Declarante', formatMonto(data.ingresoConclusionNetoDeclarante), opts);
-  totalsRows += row('Ingreso Mensual Neto Pareja/Dependiente', formatMonto(data.ingresoMensualNetoParejaDependiente), { ...opts, censored: true });
-  totalsRows += row('Ingreso Anual Neto Pareja/Dependiente', formatMonto(data.ingresoAnualNetoParejaDependiente), { ...opts, censored: true });
-  totalsRows += row('Ingreso Conclusión Neto Pareja/Dependiente', formatMonto(data.ingresoConclusionNetoParejaDependiente), { ...opts, censored: true });
-  totalsRows += row('Total Ingresos Mensuales Netos', formatMonto(data.totalIngresosMensualesNetos), opts);
-  totalsRows += row('Total Ingresos Anuales Netos', formatMonto(data.totalIngresosAnualesNetos), opts);
-  totalsRows += row('Total Ingresos Conclusión Netos', formatMonto(data.totalIngresosConclusionNetos), opts);
+  totalsRows += row('A. Ingreso Mensual Neto del Declarante (I + II)', formatMonto(data.ingresoMensualNetoDeclarante), opts);
+  totalsRows += row('B. Ingreso Mensual Neto de la Pareja y/o Dependientes Económicos', formatMonto(data.ingresoMensualNetoParejaDependiente), { ...opts, censored: true });
+  totalsRows += row('C. Total de Ingresos Mensuales Netos (A + B)', formatMonto(data.totalIngresosMensualesNetos), opts);
   html += `<table class="table"><tbody>${totalsRows}</tbody></table>`;
 
   if (data.aclaracionesObservaciones) {
@@ -117,3 +83,4 @@ export function renderIngresos(data: any, color: string, opts: RowOptions): stri
 
   return html;
 }
+

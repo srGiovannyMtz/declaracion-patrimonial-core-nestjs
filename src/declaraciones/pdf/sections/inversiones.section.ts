@@ -32,9 +32,6 @@ export function renderInversiones(data: any, color: string, opts: RowOptions): s
           rows += row('RFC Institución', inv.localizacionInversion.rfc, opts);
         }
         rows += row('Saldo Situación Actual', formatMonto(inv.saldoSituacionActual), { ...opts, censored: true });
-        rows += row('Saldo Diciembre Anterior', formatMonto(inv.saldoDiciembreAnterior), { ...opts, censored: true });
-        rows += row('Saldo Fecha Conclusión', formatMonto(inv.saldoFechaConclusion), { ...opts, censored: true });
-        rows += row('% Incremento / Decremento', inv.porcentajeIncrementoDecremento != null ? `${inv.porcentajeIncrementoDecremento}%` : null, { ...opts, censored: true });
 
         // Terceros: si hay copropiedad con terceros (CTER) y el tercero es persona física → censurar nombre/RFC
         const hasCopropiedad = opts?.transparency

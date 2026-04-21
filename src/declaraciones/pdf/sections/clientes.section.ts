@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, RowOptions, itemCensurado } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, sectorRows, RowOptions, itemCensurado } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
 export function renderClientes(data: any, color: string, opts: RowOptions): string {
@@ -38,7 +38,7 @@ export function renderClientes(data: any, color: string, opts: RowOptions): stri
         rows += row('Nombre / Razón Social Cliente', c.clientePrincipal.nombreRazonSocial, censurarCliente ? { ...opts, censored: true } : opts);
         rows += row('RFC Cliente', c.clientePrincipal.rfc, { ...opts, censored: true });
       }
-      rows += row('Sector', catalogValue(c.sector), opts);
+      rows += sectorRows(c.sector, opts);
       rows += row('Monto Aproximado Ganancia', formatMonto(c.montoAproximadoGanancia), opts);
       if (c.ubicacion) {
         rows += row('País', c.ubicacion.pais, opts);

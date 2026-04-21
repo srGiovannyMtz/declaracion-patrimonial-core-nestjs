@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, RowOptions } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, catalogOtroRows, RowOptions } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
 export function renderApoyos(data: any, color: string, opts: RowOptions): string {
@@ -19,14 +19,15 @@ export function renderApoyos(data: any, color: string, opts: RowOptions): string
       const a = items[i];
       let rows = questionnaireHeader(`Apoyo ${i + 1}`, a.nombrePrograma ?? '', color);
       rows += row('Tipo de Operación', a.tipoOperacion, opts);
-      rows += row('Tipo de Persona', a.tipoPersona, opts);
       const censurarBeneficiario = opts?.transparency
         && a.beneficiarioPrograma?.clave !== 'DC'
         && a.beneficiarioPrograma?.clave !== 'OTRO';
-      rows += row('Beneficiario del Programa', catalogValue(a.beneficiarioPrograma), censurarBeneficiario ? { ...opts, censored: true } : opts);
+      const benOpts = censurarBeneficiario ? { ...opts, censored: true } : opts;
+      rows += catalogOtroRows(a.beneficiarioPrograma, 'Beneficiario del Programa', benOpts);
+      rows += row('Nombre del Programa', a.nombrePrograma, opts);
       rows += row('Institución Otorgante', a.institucionOtorgante, opts);
       rows += row('Nivel / Orden de Gobierno', a.nivelOrdenGobierno, opts);
-      rows += row('Tipo de Apoyo', catalogValue(a.tipoApoyo), opts);
+      rows += catalogOtroRows(a.tipoApoyo, 'Tipo de Apoyo', opts);
       rows += row('Forma de Recepción', a.formaRecepcion, opts);
       rows += row('Monto de Apoyo Mensual', formatMonto(a.montoApoyoMensual), opts);
       if (a.especifiqueApoyo) {

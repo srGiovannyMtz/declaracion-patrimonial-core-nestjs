@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, formatDate, RowOptions, itemCensurado } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, catalogOtroRows, formatDate, RowOptions, itemCensurado } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
 export function renderParticipacionDecisiones(data: any, color: string, opts: RowOptions): string {
@@ -29,7 +29,7 @@ export function renderParticipacionDecisiones(data: any, color: string, opts: Ro
       rows += row('Tipo de Operación', p.tipoOperacion, opts);
       rows += row('Tipo de Relación', p.tipoRelacion, opts);
       rows += row('Nombre de la Institución', p.nombreInstitucion, censurarInstitucion ? { ...opts, censored: true } : opts);
-      rows += row('Tipo de Institución', catalogValue(p.tipoInstitucion), opts);
+      rows += catalogOtroRows(p.tipoInstitucion, 'Tipo de Institución', opts);
       rows += row('RFC', p.rfc, { ...opts, censored: true });
       rows += row('Puesto / Rol', p.puestoRol, opts);
       rows += row('Fecha Inicio Participación', formatDate(p.fechaInicioParticipacion), opts);

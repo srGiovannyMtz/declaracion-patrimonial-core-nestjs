@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, RowOptions, itemCensurado } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, sectorRows, RowOptions, itemCensurado } from '../helpers/row.helper';
 
 export function renderFideicomisos(data: any, color: string, opts: RowOptions): string {
   if (!data) return sectionHeader('Fideicomisos', color) + seccionNoCompletada();
@@ -24,7 +24,8 @@ export function renderFideicomisos(data: any, color: string, opts: RowOptions): 
         continue;
       }
       rows += row('Tipo de Operación', f.tipoOperacion, opts);
-      rows += row('Tipo de Relación', f.tipoRelacion, opts);
+      rows += row('Participación en fideicomisos', f.tipoRelacion, opts);
+      rows += row('Tipo de Fideicomiso', f.tipoFideicomiso, opts);
       rows += row('Tipo de Participación', f.tipoParticipacion, opts);
       rows += row('RFC del Fideicomiso', f.rfcFideicomiso, opts);
       if (f.fideicomitente) {
@@ -43,7 +44,7 @@ export function renderFideicomisos(data: any, color: string, opts: RowOptions): 
         rows += row('Fideicomisario - Nombre', f.fideicomisario.nombreRazonSocial, censurarFideicomisario ? { ...opts, censored: true } : opts);
         rows += row('Fideicomisario - RFC', f.fideicomisario.rfc, { ...opts, censored: true });
       }
-      rows += row('Sector', catalogValue(f.sector), opts);
+      rows += sectorRows(f.sector, opts);
       rows += row('Extranjero', f.extranjero === 'EX' ? 'Sí' : 'No', opts);
       rows += questionnaireFooter(color);
       html += questionnaireTable(rows);

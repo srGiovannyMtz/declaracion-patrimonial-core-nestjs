@@ -15,7 +15,7 @@ export function renderDomicilio(data: any, color: string, opts: RowOptions): str
     rows += row('Calle', dm.calle, opts);
     rows += row('Número Exterior', dm.numeroExterior, opts);
     rows += row('Número Interior', dm.numeroInterior, opts);
-    rows += row('Ciudad / Localidad', dm.coloniaLocalidad, opts);
+    rows += row('Colonia / Localidad', dm.coloniaLocalidad, opts);
     rows += row('Municipio / Alcaldía', dm.municipioAlcaldia?.valor ?? dm.municipioAlcaldia, opts);
     rows += row('Entidad Federativa', dm.entidadFederativa?.valor ?? dm.entidadFederativa, opts);
     rows += row('Código Postal', dm.codigoPostal, opts);
@@ -25,6 +25,7 @@ export function renderDomicilio(data: any, color: string, opts: RowOptions): str
     const de = data.domicilioExtranjero;
     rows += row('Calle', de.calle, opts);
     rows += row('Número Exterior', de.numeroExterior, opts);
+    rows += row('Número Interior', de.numeroInterior, opts);
     rows += row('Ciudad / Localidad', de.ciudadLocalidad, opts);
     rows += row('Estado / Provincia', de.estadoProvincia, opts);
     rows += row('País', de.pais, opts);
