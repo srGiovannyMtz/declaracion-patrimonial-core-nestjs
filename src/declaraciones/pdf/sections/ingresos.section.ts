@@ -4,13 +4,39 @@ import { formatMonto } from '../helpers/monto.helper';
 export function renderIngresos(data: any, color: string, opts: RowOptions): string {
   if (!data) return sectionHeader('Ingresos Netos del Declarante', color) + seccionNoCompletada();
 
-  let html = sectionHeader('Ingresos Netos del Declarante, Pareja y/o Dependientes Económicos', color);
+  const tipo = opts.tipoDeclaracion ?? '';
+  const esMensual = tipo === 'INICIAL';
+  const esAnual = tipo === 'MODIFICACION';
+  const esConclusion = tipo === 'CONCLUSION';
 
-  // I. Remuneración mensual neta por cargo público
-  // II. Otros ingresos mensuales (total)
+  // Títulos y campos según tipo de declaración
+  const periodoLabel = esMensual ? 'Mensual' : (esAnual ? 'Anual' : 'de Conclusión');
+  const sectionTitle = esMensual
+    ? 'Ingresos Netos Mensuales del Declarante, Pareja y/o Dependientes Económicos'
+    : esAnual
+      ? 'Ingresos Netos Anuales del Declarante, Pareja y/o Dependientes Económicos (1 de enero al 31 de diciembre del año inmediato anterior)'
+      : 'Ingresos Netos del Declarante, Pareja y/o Dependientes Económicos';
+
+  // Campos principales según tipo
+  const remuneracionField = esMensual
+    ? data.remuneracionMensualCargoPublico
+    : esAnual
+      ? data.remuneracionAnualCargoPublico
+      : data.remuneracionConclusionCargoPublico;
+
+  const otrosIngresosField = esMensual
+    ? data.otrosIngresosMensualesTotal
+    : esAnual
+      ? data.otrosIngresosAnualesTotal
+      : data.otrosIngresosConclusionTotal;
+
+  const otrosSubseccionesLabel = esMensual ? '(suma II.1 al II.4)' : '(suma II.1 al II.5)';
+
+  let html = sectionHeader(sectionTitle, color);
+
   let mainRows = '';
-  mainRows += row('I. Remuneración Mensual Neta del Declarante por Cargo Público', formatMonto(data.remuneracionMensualCargoPublico), opts);
-  mainRows += row('II. Otros Ingresos Mensuales del Declarante (suma II.1 al II.4)', formatMonto(data.otrosIngresosMensualesTotal), opts);
+  mainRows += row(`I. Remuneración ${periodoLabel} Neta del Declarante por Cargo Público`, formatMonto(remuneracionField), opts);
+  mainRows += row(`II. Otros Ingresos ${periodoLabel === 'Mensual' ? 'Mensuales' : periodoLabel === 'Anual' ? 'Anuales' : 'de Conclusión'} del Declarante ${otrosSubseccionesLabel}`, formatMonto(otrosIngresosField), opts);
   html += `<table class="table"><tbody>${mainRows}</tbody></table>`;
 
   // II.1 Actividad industrial, comercial y/o empresarial
@@ -56,10 +82,27 @@ export function renderIngresos(data: any, color: string, opts: RowOptions): stri
     }
   }
 
-  // II.4 Otros ingresos no considerados
+  // II.4 Enajenación de bienes (solo Modificacion y Conclusion)
+  if (!esMensual) {
+    const enajenacion = data.enajenacionBienes;
+    if (enajenacion) {
+      html += categoryTitle('II.4 Enajenación de Bienes (después de impuestos)', color);
+      html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(enajenacion.remuneracionTotal), opts)}</tbody></table>`;
+      for (const item of enajenacion.bienes ?? []) {
+        let r = questionnaireHeader('Bien Enajenado', item.tipoBienEnajenado ?? 'Sin dato', color);
+        r += row('Tipo de Bien Enajenado', item.tipoBienEnajenado, opts);
+        r += row('Remuneración', formatMonto(item.remuneracion), opts);
+        r += questionnaireFooter(color);
+        html += questionnaireTable(r);
+      }
+    }
+  }
+
+  // II.4 / II.5 Otros ingresos no considerados
+  const numOtros = esMensual ? 'II.4' : 'II.5';
   const otros = data.otrosIngresos;
   if (otros) {
-    html += categoryTitle('II.4 Otros Ingresos No Considerados en los Anteriores (después de impuestos)', color);
+    html += categoryTitle(`${numOtros} Otros Ingresos No Considerados en los Anteriores (después de impuestos)`, color);
     html += `<table class="table"><tbody>${row('Remuneración Total', formatMonto(otros.remuneracionTotal), opts)}</tbody></table>`;
     for (const item of otros.ingresos ?? []) {
       let r = questionnaireHeader('Tipo de Ingreso', item.tipoIngreso ?? 'Sin dato', color);
@@ -70,11 +113,31 @@ export function renderIngresos(data: any, color: string, opts: RowOptions): stri
     }
   }
 
-  // Totales A, B, C
+  // Campos de totales según tipo de declaración
+  const netoDeclaranteField = esMensual
+    ? data.ingresoMensualNetoDeclarante
+    : esAnual
+      ? data.ingresoAnualNetoDeclarante
+      : data.ingresoConclusionNetoDeclarante;
+
+  const netoParejaDependienteField = esMensual
+    ? data.ingresoMensualNetoParejaDependiente
+    : esAnual
+      ? data.ingresoAnualNetoParejaDependiente
+      : data.ingresoConclusionNetoParejaDependiente;
+
+  const totalField = esMensual
+    ? data.totalIngresosMensualesNetos
+    : esAnual
+      ? data.totalIngresosAnualesNetos
+      : data.totalIngresosConclusionNetos;
+
+  const periodicidad = esMensual ? 'Mensuales' : esAnual ? 'Anuales' : 'de Conclusión';
+
   let totalsRows = '';
-  totalsRows += row('A. Ingreso Mensual Neto del Declarante (I + II)', formatMonto(data.ingresoMensualNetoDeclarante), opts);
-  totalsRows += row('B. Ingreso Mensual Neto de la Pareja y/o Dependientes Económicos', formatMonto(data.ingresoMensualNetoParejaDependiente), { ...opts, censored: true });
-  totalsRows += row('C. Total de Ingresos Mensuales Netos (A + B)', formatMonto(data.totalIngresosMensualesNetos), opts);
+  totalsRows += row(`A. Ingreso ${periodicidad.replace('de ', '')} Neto del Declarante (I + II)`, formatMonto(netoDeclaranteField), opts);
+  totalsRows += row(`B. Ingreso ${periodicidad.replace('de ', '')} Neto de la Pareja y/o Dependientes Económicos`, formatMonto(netoParejaDependienteField), { ...opts, censored: true });
+  totalsRows += row(`C. Total de Ingresos ${periodicidad} Netos (A + B)`, formatMonto(totalField), opts);
   html += `<table class="table"><tbody>${totalsRows}</tbody></table>`;
 
   if (data.aclaracionesObservaciones) {

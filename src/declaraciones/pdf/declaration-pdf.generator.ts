@@ -149,7 +149,11 @@ export function generateDeclarationHtml(data: DeclarationPdfData, transparency: 
   const logoOicSrc = loadImageBase64('TLJ_LogoOIC_1022x441.png');
   const declaracionPatrimonialSrc = loadImageBase64('TLJ_DeclaracionPatrimonial.png');
 
-  const opts: RowOptions = { transparency };
+  const tipoDeclaracion = (metadata?.tipo ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+  const opts: RowOptions = { transparency, tipoDeclaracion };
 
   const badgeClass = estatusDeclaracion === 'CONCLUIDA' ? 'badge-concluida' : 'badge-abierta';
   const formatoLabel = metadata?.declaracionCompleta ? 'Completa' : 'Simplificada';

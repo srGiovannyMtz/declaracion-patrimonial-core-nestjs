@@ -4,6 +4,7 @@ import { es } from 'date-fns/locale';
 export interface RowOptions {
   transparency?: boolean;
   censored?: boolean;
+  tipoDeclaracion?: string;
 }
 
 /**

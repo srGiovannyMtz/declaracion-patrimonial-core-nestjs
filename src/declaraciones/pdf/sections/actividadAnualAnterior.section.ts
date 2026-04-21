@@ -3,6 +3,7 @@ import { formatMonto } from '../helpers/monto.helper';
 import { formatDate } from '../helpers/row.helper';
 
 export function renderActividadAnualAnterior(data: any, color: string, opts: RowOptions): string {
+  if (opts.tipoDeclaracion === 'MODIFICACION') return '';
   if (!data) return sectionHeader('Actividad Anual Anterior', color) + seccionNoCompletada();
 
   let html = sectionHeader('Actividad Anual Anterior', color);

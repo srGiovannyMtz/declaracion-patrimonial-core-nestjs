@@ -27,7 +27,17 @@ export function renderAdeudos(data: any, color: string, opts: RowOptions): strin
         rows += row('Número de Cuenta / Contrato', a.numeroCuentaContrato, { ...opts, censored: true });
         rows += row('Fecha de Adquisición', formatDate(a.fechaAdquisicion), opts);
         rows += row('Monto Original', formatMonto(a.montoOriginal), opts);
-        rows += row('Saldo Insoluto Situación Actual', formatMonto(a.saldoInsolutoSituacionActual), { ...opts, censored: true });
+
+        // Saldo insoluto según tipo de declaración
+        const tipo = opts.tipoDeclaracion ?? '';
+        if (tipo === 'INICIAL') {
+          rows += row('Saldo Insoluto (Situación Actual)', formatMonto(a.saldoInsolutoSituacionActual), { ...opts, censored: true });
+        } else if (tipo === 'MODIFICACION') {
+          rows += row('Saldo Insoluto (Diciembre Año Anterior)', formatMonto(a.saldoInsolutoDiciembreAnterior), { ...opts, censored: true });
+        } else if (tipo === 'CONCLUSION') {
+          rows += row('Saldo Insoluto (Fecha de Conclusión)', formatMonto(a.saldoInsolutoFechaConclusion), { ...opts, censored: true });
+        } 
+
         if (a.otorganteCredito) {
           const censurarOtorgante = opts?.transparency && a.otorganteCredito.tipoPersona === 'FISICA';
           rows += row('Otorgante - Tipo persona', a.otorganteCredito.tipoPersona, opts);
