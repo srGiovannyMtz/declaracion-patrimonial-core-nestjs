@@ -20,11 +20,14 @@ import { DocumentosService } from 'src/documentos/documentos.service';
 import { GenerarPasswordDto } from './dto/generar-password';
 import generateRandomPassword from 'src/_utils/tools/generateRandomPassword';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
+import { CatalogoDependencia } from 'src/catalogo_dependencias/entities/catalogo_dependencia.entity';
 
 @Injectable()
 export class UsuariosService {
   constructor(
     @InjectModel(Usuario.name) private readonly usuarioModel: Model<UsuarioDocumento>,
+    @InjectModel(CatalogoDependencia.name)
+    private readonly catalogoDependenciaModel: Model<CatalogoDependencia>,
     //@Inject(forwardRef(() => DocumentosService))
     private readonly documentosService: DocumentosService,
   ) { }
@@ -46,9 +49,20 @@ export class UsuariosService {
     const plainPassword = randomBytes(9).toString('base64');
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(plainPassword, salt);
+    if (!Types.ObjectId.isValid(data.dependencia)) {
+      throw new BadRequestException('La dependencia debe ser un ObjectId válido');
+    }
+    const dependenciaExiste = await this.catalogoDependenciaModel.exists({
+      _id: new Types.ObjectId(data.dependencia),
+      activo: true,
+    });
+    if (!dependenciaExiste) {
+      throw new BadRequestException('La dependencia no existe o está inactiva');
+    }
 
     const nuevoUsuario = new this.usuarioModel({
       ...data,
+      dependencia: new Types.ObjectId(data.dependencia),
       password: hashedPassword,
       activo: true,
     });
@@ -70,6 +84,11 @@ export class UsuariosService {
 
     const usuario = await this.usuarioModel.findById(id)
       .select('+roles +permisos')
+      .populate({
+        path: 'dependencia',
+        model: CatalogoDependencia.name,
+        select: 'clave dependencia descripcion activo',
+      })
       .populate('roles', 'clave descripcion')
       .populate('permisos', 'clave descripcion')
       .exec();
@@ -84,6 +103,11 @@ export class UsuariosService {
   async findOneByNumEmpleado(num_empleado: string): Promise<UsuarioDocumento> {
     const usuario = await this.usuarioModel.findOne({ num_empleado })
       .select('+roles +permisos')
+      .populate({
+        path: 'dependencia',
+        model: CatalogoDependencia.name,
+        select: 'clave dependencia descripcion activo',
+      })
       .populate('roles', 'clave descripcion')
       .populate('permisos', 'clave descripcion')
       .exec();
@@ -97,6 +121,11 @@ export class UsuariosService {
   async findByCorreo(correo: string): Promise<UsuarioDocumento> {
     const usuario = await this.usuarioModel.findOne({ correo })
       .select('+password +roles +permisos')
+      .populate({
+        path: 'dependencia',
+        model: CatalogoDependencia.name,
+        select: 'clave dependencia descripcion activo',
+      })
       .populate('roles', 'clave descripcion')
       .populate('permisos', 'clave descripcion')
       .exec();
@@ -111,6 +140,11 @@ export class UsuariosService {
   async findByCurp(curp: string): Promise<UsuarioDocumento> {
     const usuario = await this.usuarioModel.findOne({ curp })
       .select('+roles +permisos')
+      .populate({
+        path: 'dependencia',
+        model: CatalogoDependencia.name,
+        select: 'clave dependencia descripcion activo',
+      })
       .populate('roles', 'clave descripcion')
       .populate('permisos', 'clave descripcion')
       .exec();
@@ -121,6 +155,118 @@ export class UsuariosService {
 
     return usuario;
   }
+
+  async findAll(
+    page = 1,
+    limit = 10
+  ): Promise<PaginationResult<UsuarioDocumento>> {
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.usuarioModel.find()
+        .select('-password')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate({
+          path: 'dependencia',
+          model: CatalogoDependencia.name,
+          select: 'clave dependencia descripcion activo',
+        })
+        .populate('roles', 'clave descripcion')
+        .populate('permisos', 'clave descripcion')
+        .exec(),
+      this.usuarioModel.countDocuments().exec()
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages
+    };
+  }
+
+  async search(
+    query: BuscarUsuariosDto,
+    page = 1,
+    limit = 10
+  ): Promise<PaginationResult<UsuarioDocumento>> {
+    const skip = (page - 1) * limit;
+    const { num_empleado, nombre, correo, dependencia, grupo, activo } = query;
+    const searchQuery: any = {};
+
+    if (num_empleado) searchQuery.num_empleado = { $regex: num_empleado, $options: 'i' };
+    if (nombre) searchQuery.nombre = { $regex: nombre, $options: 'i' };
+    if (correo) searchQuery.correo = { $regex: correo, $options: 'i' };
+    if (dependencia && Types.ObjectId.isValid(dependencia)) {
+      searchQuery.dependencia = new Types.ObjectId(dependencia);
+    }
+    if (grupo) searchQuery.grupo = grupo;
+    if (activo !== undefined) searchQuery.activo = activo;
+
+    const [data, total] = await Promise.all([
+      this.usuarioModel.find(searchQuery)
+        .select('-password')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate({
+          path: 'dependencia',
+          model: CatalogoDependencia.name,
+          select: 'clave dependencia descripcion activo',
+        })
+        .populate('roles', 'clave descripcion')
+        .populate('permisos', 'clave descripcion')
+        .exec(),
+      this.usuarioModel.countDocuments(searchQuery).exec()
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages
+    };
+  }
+
+  async findByName(nombre: string | RegExp) {
+    return this.usuarioModel.find({
+      nombre: { $regex: nombre }
+    });
+  }
+
+  async findByDependencia(dependencia: string | RegExp) {
+    if (typeof dependencia === 'string' && Types.ObjectId.isValid(dependencia)) {
+      return this.usuarioModel
+        .find({ dependencia: new Types.ObjectId(dependencia) })
+        .populate({
+          path: 'dependencia',
+          model: CatalogoDependencia.name,
+          select: 'clave dependencia descripcion activo',
+        });
+    }
+    return this.usuarioModel
+      .find()
+      .populate({
+        path: 'dependencia',
+        model: CatalogoDependencia.name,
+        select: 'clave dependencia descripcion activo',
+        match: { dependencia: { $regex: dependencia, $options: 'i' } },
+      })
+      .then((usuarios) => usuarios.filter((u) => u.dependencia));
+  }
+
+  async findByGrupo(grupo: string) {
+    return this.usuarioModel.find({ grupo });
+  }
+
 
   async update(id: string, updateData: UpdateUsuarioDto): Promise<UsuarioDocumento> {
     try {
@@ -153,8 +299,24 @@ export class UsuariosService {
         }
       }
 
+      if (updateData.dependencia) {
+        if (!Types.ObjectId.isValid(updateData.dependencia)) {
+          throw new BadRequestException('La dependencia debe ser un ObjectId válido');
+        }
+        const dependenciaExiste = await this.catalogoDependenciaModel.exists({
+          _id: new Types.ObjectId(updateData.dependencia),
+          activo: true,
+        });
+        if (!dependenciaExiste) {
+          throw new BadRequestException('La dependencia no existe o está inactiva');
+        }
+      }
+
       const datosActualizacion = {
         ...updateData,
+        dependencia: updateData.dependencia
+          ? new Types.ObjectId(updateData.dependencia)
+          : undefined,
         updatedAt: new Date()
       };
 
@@ -167,6 +329,11 @@ export class UsuariosService {
         }
       )
         .select('+roles +permisos')
+        .populate({
+          path: 'dependencia',
+          model: CatalogoDependencia.name,
+          select: 'clave dependencia descripcion activo',
+        })
         .populate('roles', 'clave descripcion')
         .populate('permisos', 'clave descripcion')
         .lean()
@@ -205,6 +372,11 @@ export class UsuariosService {
       { new: true }
     )
       .select('+roles +permisos')
+      .populate({
+        path: 'dependencia',
+        model: CatalogoDependencia.name,
+        select: 'clave dependencia descripcion activo',
+      })
       .populate('roles', 'clave descripcion')
       .populate('permisos', 'clave descripcion')
       .exec();
@@ -232,74 +404,6 @@ export class UsuariosService {
     }
 
     return { message: 'Usuario desactivado correctamente' };
-  }
-
-  async findAll(
-    page = 1,
-    limit = 10
-  ): Promise<PaginationResult<UsuarioDocumento>> {
-    const skip = (page - 1) * limit;
-
-    const [data, total] = await Promise.all([
-      this.usuarioModel.find()
-        .select('-password')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .populate('roles', 'clave descripcion')
-        .populate('permisos', 'clave descripcion')
-        .exec(),
-      this.usuarioModel.countDocuments().exec()
-    ]);
-
-    const totalPages = Math.ceil(total / limit);
-
-    return {
-      data,
-      total,
-      page,
-      limit,
-      totalPages
-    };
-  }
-
-  async search(
-    query: BuscarUsuariosDto,
-    page = 1,
-    limit = 10
-  ): Promise<PaginationResult<UsuarioDocumento>> {
-    const skip = (page - 1) * limit;
-    const { num_empleado, nombre, correo, dependencia, grupo, activo } = query;
-    const searchQuery: any = {};
-
-    if (num_empleado) searchQuery.num_empleado = { $regex: num_empleado, $options: 'i' };
-    if (nombre) searchQuery.nombre = { $regex: nombre, $options: 'i' };
-    if (correo) searchQuery.correo = { $regex: correo, $options: 'i' };
-    if (dependencia) searchQuery.dependencia = dependencia;
-    if (grupo) searchQuery.grupo = grupo;
-    if (activo !== undefined) searchQuery.activo = activo;
-
-    const [data, total] = await Promise.all([
-      this.usuarioModel.find(searchQuery)
-        .select('-password')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .populate('roles', 'clave descripcion')
-        .populate('permisos', 'clave descripcion')
-        .exec(),
-      this.usuarioModel.countDocuments(searchQuery).exec()
-    ]);
-
-    const totalPages = Math.ceil(total / limit);
-
-    return {
-      data,
-      total,
-      page,
-      limit,
-      totalPages
-    };
   }
 
   //TODO: Revisar si es necesario
@@ -395,20 +499,5 @@ export class UsuariosService {
     return usuarioActualizado;
   }
 
-  async findByName(nombre: string | RegExp) {
-    return this.usuarioModel.find({
-      nombre: { $regex: nombre }
-    });
-  }
-
-  async findByDependencia(dependencia: string | RegExp) {
-    return this.usuarioModel.find({
-      dependencia: { $regex: dependencia }
-    });
-  }
-
-  async findByGrupo(grupo: string) {
-    return this.usuarioModel.find({ grupo });
-  }
-
+ 
 }
