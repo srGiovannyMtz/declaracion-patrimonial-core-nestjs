@@ -18,7 +18,7 @@ class Otorgante {
   @Prop({ enum: ['FISICA', 'MORAL'], required: true })
   tipoPersona: string;
 
-  @Prop({ required: true })
+  @Prop({ required: false })
   nombreRazonSocial: string;
 
   @Prop({ required: true, minlength: 12, maxlength: 13 })
