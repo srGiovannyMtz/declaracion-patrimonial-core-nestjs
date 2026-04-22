@@ -101,7 +101,7 @@ export class CatalogoDependenciasService {
       this.catalogoDependenciaModel.countDocuments(),
     ]);
     return {
-      data: data,
+      dependencias: data,
       total,
       page,
       limit,
