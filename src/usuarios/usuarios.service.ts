@@ -198,6 +198,7 @@ export class UsuariosService {
       nombre,
       correo,
       grupo,
+      roles,
       activo,
       page = 1,
       limit = 10,
@@ -221,6 +222,10 @@ export class UsuariosService {
 
     if (grupo) {
       searchQuery.grupo = grupo;
+    }
+
+    if (roles?.length) {
+      searchQuery.roles = { $in: [...new Set(roles)] };
     }
 
     if (activo !== undefined) {
