@@ -40,10 +40,12 @@ export class DocumentosService {
     const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
     const fechaFormateada = format(new Date(), 'dd/MM/yyyy');
+    const linkLogin = process.env.NEXT_URL_SERVER_WEB || 'http://localhost:3000';
 
     return htmlTemplate
       .replace('[FECHA]', fechaFormateada)
       .replace('[IMAGE_URL]', imageUrl)
+      .replaceAll('[LOGIN_LINK]', linkLogin)
       .replace('[USUARIO]', usuario.nombre.toUpperCase())
       .replace('[NUM_EMPLEADO]', usuario.num_empleado)
       .replace('[CURP]', usuario.curp)
