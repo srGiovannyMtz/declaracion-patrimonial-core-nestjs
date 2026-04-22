@@ -4,6 +4,7 @@ import { es } from 'date-fns/locale';
 export interface RowOptions {
   transparency?: boolean;
   censored?: boolean;
+  tipoDeclaracion?: string;
 }
 
 /**
@@ -12,7 +13,7 @@ export interface RowOptions {
 export function row(label: string, value: string | null | undefined, opts?: RowOptions): string {
   let displayValue: string;
   if (opts?.transparency && opts?.censored) {
-    displayValue = '<div style="background-color:#dadada;color:#dadada;">XXXXXXXXXXXXXXXXXXXXXXXXXXXXX</div>';
+    displayValue = '<div style="background-color:#f5f5f5;color:#f5f5f5;">XXXXXXXXXXXXXXXXXXXXXXXXXXXXX</div>';
   } else {
     displayValue = value ?? '<em>Sin responder</em>';
   }
@@ -26,9 +27,9 @@ export function row(label: string, value: string | null | undefined, opts?: RowO
  * Genera una fila de encabezado coloreada para un item de cuestionario
  */
 export function questionnaireHeader(label: string, value: string, color: string): string {
-  return `<tr style="background-color: ${color}; color: white;">
-    <td style="padding: 3px; border: 1px solid ${color};">${label}</td>
-    <td style="padding: 3px; border: 1px solid ${color};">${value}</td>
+  return `<tr>
+    <td class="td-label" style="font-weight: 700; border-left: 3px solid ${color};">${label}</td>
+    <td class="td-value" style="font-weight: 700;">${value}</td>
   </tr>`;
 }
 
@@ -44,8 +45,8 @@ export function questionnaireFooter(_color: string): string {
  */
 export function sectionHeader(title: string, color: string): string {
   return `<div style="margin: 0.4cm 0 0 0;">
-    <h2 style="margin: 0 0 2px 0; font-size: 12pt; font-weight: bold; background-color: white;">${title}</h2>
-    <div style="width: 100%; height: 2px; background-color: ${color}; margin-bottom: 0.15cm;"></div>
+    <h2 style="margin: 0 0 3px 0; font-size: 12pt; font-weight: bold;">${title}</h2>
+    <div style="width: 100%; height: 3px; background-color: ${color}; margin-bottom: 0.15cm;"></div>
   </div>`;
 }
 
@@ -53,9 +54,8 @@ export function sectionHeader(title: string, color: string): string {
  * Título de subsección con línea divisoria
  */
 export function categoryTitle(title: string, color: string): string {
-  return `<div style="margin: 0.3cm 0 0 0;">
-    <h3 style="font-size: 10pt; font-weight: bold; margin: 0 0 2px 0; background-color: white;">${title}</h3>
-    <div style="width: 100%; height: 2px; background-color: ${color}; margin-bottom: 0.15cm;"></div>
+  return `<div style="margin: 0.18cm 0 0.06cm 0;">
+    <h3 style="font-size: 8.5pt; font-weight: 600; margin: 0; ; letter-spacing: 0.2px;">${title}</h3>
   </div>`;
 }
 
@@ -83,7 +83,8 @@ export function seccionCensurada(): string {
     border-radius: 3px;
     padding: 8px 12px;
     margin: 4px 0 0.3cm 0;
-    background-color: #dadada;
+    background-color: #f5f5f5;
+    font-style: italic;
     color: #555;
     font-size: 9pt;
   ">Los datos contenidos en esta sección no son públicos.</div>`;
@@ -107,7 +108,7 @@ export function isTitularDeclarante(titulares: any[]): boolean {
  * Se usa cuando un registro específico no es público en modo transparencia.
  */
 export function itemCensurado(): string {
-  return `<tr><td colspan="2" style="font-style: italic; color: #555; font-size: 9pt; padding: 6px 5px; background-color: #dadada;">Los datos de este registro no son públicos.</td></tr>`;
+  return `<tr><td colspan="2" style="font-style: italic; color: #555; font-size: 9pt; padding: 6px 5px; background-color: #f5f5f5;">Los datos de este registro no son públicos.</td></tr>`;
 }
 
 /**
@@ -137,7 +138,7 @@ export function catalogValue(obj: { valor?: string; clave?: string } | string | 
  * Wrap de tabla para items de cuestionario
  */
 export function questionnaireTable(content: string): string {
-  return `<table class="table" style="">${content}</table>`;
+  return `<table class="table q-table">${content}</table>`;
 }
 
 /**
@@ -179,4 +180,30 @@ export function terceroRows(terceros: any[], opts?: RowOptions): string {
       row(`${label} - RFC`, t?.rfc, { ...opts, censored: true }),
     ].join('');
   }).join('');
+}
+
+/**
+ * Genera fila(s) para cualquier campo de catálogo que tenga una opción "Otro (Especifique)".
+ * Cuando clave está en otroClaves, muestra dos filas: label + "Otro (Especifique)" y "Especifique [label]" + valor libre.
+ * @param otroClaves Claves que activan el campo de especificación (por defecto ['OTRO'])
+ */
+export function catalogOtroRows(
+  field: { clave?: string; valor?: string } | null | undefined,
+  label: string,
+  opts?: RowOptions,
+  otroClaves: string[] = ['OTRO'],
+): string {
+  if (!field) return row(label, null, opts);
+  if (otroClaves.includes(field.clave ?? '')) {
+    return row(label, 'Otro (Especifique)', opts) + row(`Especifique ${label.toLowerCase()}`, field.valor, opts);
+  }
+  return row(label, catalogValue(field), opts);
+}
+
+/**
+ * Genera fila(s) para campo Sector.
+ * Delega a catalogOtroRows con clave 'OTRO'.
+ */
+export function sectorRows(sector: { clave?: string; valor?: string } | null | undefined, opts?: RowOptions, label = 'Sector'): string {
+  return catalogOtroRows(sector, label, opts);
 }

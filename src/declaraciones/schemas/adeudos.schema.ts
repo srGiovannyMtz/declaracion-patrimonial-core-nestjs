@@ -21,7 +21,7 @@ class OtorganteCredito {
   @Prop({ enum: ['FISICA', 'MORAL'], required: true })
   tipoPersona: string;
 
-  @Prop({ required: true })
+  @Prop({ required: false })
   nombreInstitucion: string;
 
   @Prop({ required: true })
@@ -54,13 +54,13 @@ class Adeudo {
   @Prop({ type: () => Monto, required: true })
   montoOriginal: Monto;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({ type: () => Monto, required: false })
   saldoInsolutoSituacionActual: Monto;
 
   @Prop({ type: () => Monto, required: true })
   saldoInsolutoDiciembreAnterior: Monto;
 
-  @Prop({ type: () => Monto, required: true })
+  @Prop({ type: () => Monto, required: false })
   saldoInsolutoFechaConclusion: Monto;
 
   @Prop({ min: -100, max: 100, required: false })

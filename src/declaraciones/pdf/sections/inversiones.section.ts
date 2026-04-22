@@ -31,10 +31,18 @@ export function renderInversiones(data: any, color: string, opts: RowOptions): s
           rows += row('Institución / Razón Social', inv.localizacionInversion.institucionRazonSocial, opts);
           rows += row('RFC Institución', inv.localizacionInversion.rfc, opts);
         }
-        rows += row('Saldo Situación Actual', formatMonto(inv.saldoSituacionActual), { ...opts, censored: true });
-        rows += row('Saldo Diciembre Anterior', formatMonto(inv.saldoDiciembreAnterior), { ...opts, censored: true });
-        rows += row('Saldo Fecha Conclusión', formatMonto(inv.saldoFechaConclusion), { ...opts, censored: true });
-        rows += row('% Incremento / Decremento', inv.porcentajeIncrementoDecremento != null ? `${inv.porcentajeIncrementoDecremento}%` : null, { ...opts, censored: true });
+
+        // Saldo según tipo de declaración
+        const tipo = opts.tipoDeclaracion ?? '';
+        if (tipo === 'INICIAL') {
+          rows += row('Saldo (Situación Actual)', formatMonto(inv.saldoSituacionActual), { ...opts, censored: true });
+        } else if (tipo === 'MODIFICACION') {
+          rows += row('Saldo (Diciembre Año Anterior)', formatMonto(inv.saldoDiciembreAnterior), { ...opts, censored: true });
+        } else if (tipo === 'CONCLUSION') {
+          rows += row('Saldo (Fecha de Conclusión)', formatMonto(inv.saldoFechaConclusion), { ...opts, censored: true });
+        } else {
+          rows += row('Saldo', formatMonto(inv.saldoSituacionActual ?? inv.saldoDiciembreAnterior ?? inv.saldoFechaConclusion), { ...opts, censored: true });
+        }
 
         // Terceros: si hay copropiedad con terceros (CTER) y el tercero es persona física → censurar nombre/RFC
         const hasCopropiedad = opts?.transparency

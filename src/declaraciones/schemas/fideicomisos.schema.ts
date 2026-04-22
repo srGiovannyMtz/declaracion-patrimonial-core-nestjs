@@ -7,7 +7,7 @@ class Persona {
   @Prop({ enum: ['FISICA', 'MORAL'], required: true })
   tipoPersona: string;
 
-  @Prop({ required: true })
+  @Prop({ required: false })
   nombreRazonSocial: string;
 
   @Prop({ required: true, minlength: 12, maxlength: 13 })
@@ -43,7 +43,7 @@ class FideicomisoItem {
   @Prop({ required: true, minlength: 12, maxlength: 13 })
   rfcFideicomiso: string;
 
-  @Prop({ type: () => Persona, required: true })
+  @Prop({ type: () => Persona, required: false })
   fideicomitente: Persona;
 
   @Prop({ type: () => Fiduciario, required: true })
