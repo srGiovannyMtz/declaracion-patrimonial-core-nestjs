@@ -36,4 +36,9 @@ export class CatalogoDependenciasController {
   remove(@Param('id') id: string) {
     return this.catalogoDependenciasService.remove(id);
   }
+
+  @Patch(':id/reactivar')
+  reactivate(@Param('id') id: string) {
+    return this.catalogoDependenciasService.reactivate(id);
+  }
 }
