@@ -1,4 +1,4 @@
-import { row, catalogValue, RowOptions } from '../helpers/row.helper';
+import { row, catalogValue, catalogOtroRows, RowOptions } from '../helpers/row.helper';
 
 export function renderDatosGenerales(data: any, color: string, opts: RowOptions): string {
   if (!data) return '';
@@ -17,7 +17,7 @@ export function renderDatosGenerales(data: any, color: string, opts: RowOptions)
     row('Número telefónico de casa', data.telefono?.casa, { ...opts, censored: true }),
     row('Número celular personal', data.telefono?.celularPersonal, { ...opts, censored: true }),
     row('Situación personal/estado civil', catalogValue(data.situacionPersonalEstadoCivil), { ...opts, censored: true }),
-    row('Régimen Matrimonial', catalogValue(data.regimenMatrimonial), { ...opts, censored: true }),
+    catalogOtroRows(data.regimenMatrimonial, 'Régimen Matrimonial', { ...opts, censored: true }, ['OTR']),
     row('País de Nacimiento', data.paisNacimiento, { ...opts, censored: true }),
     row('Nacionalidad', data.nacionalidad, { ...opts, censored: true }),
     row('Aclaraciones / Observaciones', data.aclaracionesObservaciones, { ...opts, censored: true }),

@@ -65,8 +65,11 @@ export function renderVehiculos(data: any, color: string, opts: RowOptions): str
           rows += row(`${lbl} - Relación`, catalogValue(t.relacion), censurarTransmisor && !relacionPublica ? { ...opts, censored: true } : opts);
         }
 
-        if (v.motivoBaja) {
+        if (v.tipoOperacion === 'BAJA' && v.motivoBaja) {
           rows += row('Motivo de Baja', catalogValue(v.motivoBaja), opts);
+          if (v.motivoBaja?.clave === 'OTRO') {
+            rows += row('Especifique Motivo', v.motivoBaja?.valor, opts);
+          }
         }
       }
 

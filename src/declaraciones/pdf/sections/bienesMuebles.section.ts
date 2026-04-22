@@ -58,8 +58,11 @@ export function renderBienesMuebles(data: any, color: string, opts: RowOptions):
           rows += row(`${lbl} - Relación`, catalogValue(t.relacion), censurarTransmisor && !relacionPublica ? { ...opts, censored: true } : opts);
         }
 
-        if (b.motivoBaja) {
+        if (b.tipoOperacion === 'BAJA' && b.motivoBaja) {
           rows += row('Motivo de Baja', catalogValue(b.motivoBaja), opts);
+          if (b.motivoBaja?.clave === 'OTRO') {
+            rows += row('Especifique Motivo', b.motivoBaja?.valor, opts);
+          }
         }
       }
 

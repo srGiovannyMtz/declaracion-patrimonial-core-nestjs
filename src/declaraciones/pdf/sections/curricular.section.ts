@@ -12,9 +12,9 @@ export function renderCurricular(data: any, color: string, opts: RowOptions): st
   } else {
     for (const item of items) {
       let rows = questionnaireHeader('Nivel Educativo', catalogValue(item.nivel), color);
+      rows += row('Tipo de Operación', catalogValue(item.tipoOperacion), opts);
       rows += row('Institución Educativa', item.institucionEducativa?.nombre, opts);
-      rows += row('Ubicación Institución', item.institucionEducativa?.ubicacion === 'MX' ? 'México' : item.institucionEducativa?.ubicacion === 'EX' ? 'Extranjero' : item.institucionEducativa?.ubicacion, opts);
-      rows += row('Carrera / Área de Conocimiento', item.carreraAreaConocimiento, opts);
+      rows += row('Carrera o Área de Conocimiento', item.carreraAreaConocimiento, opts);
       rows += row('Estatus', item.estatus, opts);
       rows += row('Documento Obtenido', item.documentoObtenido, opts);
       rows += row('Fecha de Obtención', formatDate(item.fechaObtencion), opts);

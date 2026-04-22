@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, formatDate, RowOptions, itemCensurado } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, catalogOtroRows, formatDate, sectorRows, RowOptions, itemCensurado } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
 export function renderParticipacion(data: any, color: string, opts: RowOptions): string {
@@ -24,14 +24,14 @@ export function renderParticipacion(data: any, color: string, opts: RowOptions):
         html += questionnaireTable(rows);
         continue;
       }
+      rows += row('RFC', p.rfc, opts);
       rows += row('Tipo de Operación', p.tipoOperacion, opts);
       rows += row('Tipo de Relación', p.tipoRelacion, opts);
-      rows += row('RFC', p.rfc, opts);
-      rows += row('Tipo de Participación', catalogValue(p.tipoParticipacion), opts);
+      rows += catalogOtroRows(p.tipoParticipacion, 'Tipo de Participación', opts);
       rows += row('% de Participación', p.porcentajeParticipacion != null ? `${p.porcentajeParticipacion}%` : null, opts);
       rows += row('¿Recibe Remuneración?', p.recibeRemuneracion === true ? 'Sí' : p.recibeRemuneracion === false ? 'No' : 'Sin dato', opts);
       rows += row('Monto Mensual', formatMonto(p.montoMensual), opts);
-      rows += row('Sector', catalogValue(p.sector), opts);
+      rows += sectorRows(p.sector, opts);
       if (p.ubicacion) {
         rows += row('País', p.ubicacion.pais, opts);
         rows += row('Entidad Federativa', catalogValue(p.ubicacion.entidadFederativa), opts);

@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, RowOptions } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, sectorRows, RowOptions } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
 export function renderBeneficiosPrivados(data: any, color: string, opts: RowOptions): string {
@@ -19,7 +19,6 @@ export function renderBeneficiosPrivados(data: any, color: string, opts: RowOpti
       const b = items[i];
       let rows = questionnaireHeader(`Beneficio ${i + 1}`, catalogValue(b.tipoBeneficio), color);
       rows += row('Tipo de Operación', b.tipoOperacion, opts);
-      rows += row('Tipo de Persona', b.tipoPersona, opts);
       const beneficiarios: any[] = b.beneficiario ?? [];
       for (let j = 0; j < beneficiarios.length; j++) {
         const ben = beneficiarios[j];
@@ -34,11 +33,11 @@ export function renderBeneficiosPrivados(data: any, color: string, opts: RowOpti
         rows += row('Otorgante - RFC', b.otorgante.rfc, { ...opts, censored: true });
       }
       rows += row('Forma de Recepción', b.formaRecepcion, opts);
-      rows += row('Monto Mensual Aproximado', formatMonto(b.montoMensualAproximado), opts);
-      rows += row('Sector', catalogValue(b.sector), opts);
       if (b.especifiqueBeneficio) {
         rows += row('Especifique', b.especifiqueBeneficio, opts);
       }
+      rows += row('Monto Mensual Aproximado', formatMonto(b.montoMensualAproximado), opts);
+      rows += sectorRows(b.sector, opts);
       rows += questionnaireFooter(color);
       html += questionnaireTable(rows);
     }
