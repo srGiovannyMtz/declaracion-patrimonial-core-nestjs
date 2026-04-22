@@ -22,8 +22,8 @@ export class Usuario {
     @Prop({ required: true })
     password: string;
 
-    @Prop({ required: true })
-    dependencia: string;
+    @Prop({ type: Types.ObjectId, ref: 'CatalogoDependencia', required: true })
+    dependencia: Types.ObjectId;
 
     @Prop({ required: true })
     nombramiento: string;

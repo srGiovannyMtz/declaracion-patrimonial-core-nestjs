@@ -38,7 +38,7 @@ export class CatalogoDependenciasService {
       this.catalogoDependenciaModel.countDocuments(),
     ]);
     return {
-      declaraciones: data,
+      data: data,
       total,
       page,
       limit,
@@ -56,5 +56,9 @@ export class CatalogoDependenciasService {
 
   remove(id: string) {
     return this.catalogoDependenciaModel.findByIdAndUpdate(id, { activo: false }, { new: true }).exec();
+  }
+
+  reactivate(id: string) {
+    return this.catalogoDependenciaModel.findByIdAndUpdate(id, { activo: true }, { new: true }).exec();
   }
 }

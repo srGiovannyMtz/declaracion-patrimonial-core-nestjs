@@ -13,5 +13,6 @@ import { CatalogoDependencia } from './entities/catalogo_dependencia.entity';
   ],
   controllers: [CatalogoDependenciasController],
   providers: [CatalogoDependenciasService],
+  exports: [CatalogoDependenciasService, MongooseModule],
 })
 export class CatalogoDependenciasModule {}
