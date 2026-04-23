@@ -158,14 +158,17 @@ export class UsuariosService {
 
   async findAll(
     page = 1,
-    limit = 10
+    limit = 10,
+    sortBy = 'createdAt',
+    sortOrder: 'asc' | 'desc' = 'desc',
   ): Promise<PaginationResult<UsuarioDocumento>> {
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
 
     const [data, total] = await Promise.all([
       this.usuarioModel.find()
         .select('-password')
-        .sort({ createdAt: -1 })
+        .sort({ [sortBy]: sortDirection })
         .skip(skip)
         .limit(limit)
         .populate({
@@ -202,9 +205,12 @@ export class UsuariosService {
       activo,
       page = 1,
       limit = 10,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
     } = query;
 
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
     const searchQuery: any = {};
     const globalTerms = [num_empleado, nombre, correo]
       .filter((value): value is string => Boolean(value))
@@ -235,7 +241,7 @@ export class UsuariosService {
     const [data, total] = await Promise.all([
       this.usuarioModel.find(searchQuery)
         .select('-password')
-        .sort({ createdAt: -1 })
+        .sort({ [sortBy]: sortDirection })
         .skip(skip)
         .limit(limit)
         .populate({

@@ -134,11 +134,15 @@ export class DeclaracionesController {
     @Param('num_empleado') num_empleado: string,
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
+    @Query('sortBy') sortBy: string = 'createdAt',
+    @Query('sortOrder') sortOrder: 'asc' | 'desc' = 'desc',
   ) {
     return this.declaracionesService.findAllByNumEmpleadoPaginated(
       num_empleado,
       page,
       limit,
+      sortBy,
+      sortOrder,
     );
   }
 
@@ -154,18 +158,20 @@ export class DeclaracionesController {
 
   @Post('filtrar')
   async filtrar(@Body() filtros: FilterDeclaracionesDto) {
-    const { page = 1, limit = 10, ...rest } = filtros;
+    const { page = 1, limit = 10, sortBy = 'createdAt', sortOrder = 'desc', ...rest } = filtros;
     return this.declaracionesService.filtrarDeclaracionesAvanzado(
       rest,
       page,
       limit,
+      sortBy,
+      sortOrder,
     );
   }
 
   @Post("transparencia")
   async transparencia(@Body() filtros: any) {
-    const { page = 1, limit = 10, ...rest } = filtros;
-    return this.declaracionesService.filtrarDeclaracionesTransparencia(rest, page, limit);
+    const { page = 1, limit = 10, sortBy = 'finalizedAt', sortOrder = 'desc', ...rest } = filtros;
+    return this.declaracionesService.filtrarDeclaracionesTransparencia(rest, page, limit, sortBy, sortOrder);
   }
 
   @Patch('finalizar')

@@ -58,6 +58,8 @@ export class DeclaracionesService {
     num_empleado: string,
     page: number = 1,
     limit: number = 10,
+    sortBy: string = 'createdAt',
+    sortOrder: 'asc' | 'desc' = 'desc',
   ) {
     const usuario =
       await this.usuarioService.findOneByNumEmpleado(num_empleado);
@@ -71,12 +73,13 @@ export class DeclaracionesService {
       estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA },
     };
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
     const [data, total] = await Promise.all([
       this.declaracionModel
         .find(baseQuery, { declaracion: 0 })
         .skip(skip)
         .limit(limit)
-        .sort({ createdAt: -1 })
+        .sort({ [sortBy]: sortDirection })
         .lean()
         .exec(),
       this.declaracionModel.countDocuments(baseQuery),
@@ -361,7 +364,13 @@ export class DeclaracionesService {
       porcentaje,
     };
   }
-  async filtrarDeclaracionesAvanzado(filtros: any, page = 1, limit = 10) {
+  async filtrarDeclaracionesAvanzado(
+    filtros: any,
+    page = 1,
+    limit = 10,
+    sortBy = 'createdAt',
+    sortOrder: 'asc' | 'desc' = 'desc',
+  ) {
     const query: any = { estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA } };
 
     if (filtros.num_empleado) {
@@ -428,11 +437,39 @@ export class DeclaracionesService {
       }
     }
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
+
+    const USUARIO_SORT_FIELDS = ['usuario.nombre', 'usuario.num_empleado'];
+
+    if (USUARIO_SORT_FIELDS.includes(sortBy)) {
+      const pipeline: any[] = [
+        { $match: query },
+        {
+          $lookup: {
+            from: 'usuarios',
+            localField: 'usuario',
+            foreignField: '_id',
+            as: 'usuario',
+          },
+        },
+        { $unwind: '$usuario' },
+        { $sort: { [sortBy]: sortDirection } },
+        { $project: { declaracion: 0 } },
+        { $skip: skip },
+        { $limit: limit },
+      ];
+      const [data, total] = await Promise.all([
+        this.declaracionModel.aggregate(pipeline).exec(),
+        this.declaracionModel.countDocuments(query),
+      ]);
+      return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    }
+
     const [data, total] = await Promise.all([
       this.declaracionModel
         .find(query, { declaracion: 0 })
         .populate('usuario', 'num_empleado nombre dependencia')
-        .sort({ createdAt: -1 })
+        .sort({ [sortBy]: sortDirection })
         .skip(skip)
         .limit(limit)
         .lean()
@@ -448,7 +485,13 @@ export class DeclaracionesService {
     };
   }
 
-  async filtrarDeclaracionesTransparencia(filtros: any, page = 1, limit = 10) {
+  async filtrarDeclaracionesTransparencia(
+    filtros: any,
+    page = 1,
+    limit = 10,
+    sortBy = 'finalizedAt',
+    sortOrder: 'asc' | 'desc' = 'desc',
+  ) {
     const query: any = {
       transparencia: true,
       estatusDeclaracion: 'CONCLUIDA',
@@ -508,11 +551,61 @@ export class DeclaracionesService {
     }
 
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
+
+    const USUARIO_SORT_FIELDS = [
+      'usuario.nombre',
+      'usuario.num_empleado',
+      'usuario.grupo',
+      'usuario.dependencia.dependencia',
+    ];
+
+    if (USUARIO_SORT_FIELDS.includes(sortBy)) {
+      const pipeline: any[] = [
+        { $match: query },
+        {
+          $lookup: {
+            from: 'usuarios',
+            localField: 'usuario',
+            foreignField: '_id',
+            as: 'usuario',
+          },
+        },
+        { $unwind: '$usuario' },
+        {
+          $lookup: {
+            from: 'catalogo_dependencias',
+            localField: 'usuario.dependencia',
+            foreignField: '_id',
+            as: 'usuario.dependencia',
+          },
+        },
+        { $unwind: { path: '$usuario.dependencia', preserveNullAndEmptyArrays: true } },
+        { $sort: { [sortBy]: sortDirection } },
+        { $project: { declaracion: 0 } },
+        { $skip: skip },
+        { $limit: limit },
+      ];
+      const [data, total] = await Promise.all([
+        this.declaracionModel.aggregate(pipeline).exec(),
+        this.declaracionModel.countDocuments(query),
+      ]);
+      return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    }
+
     const [data, total] = await Promise.all([
       this.declaracionModel
         .find(query, { declaracion: 0 })
-        .populate('usuario', 'num_empleado nombre dependencia grupo')
-        .sort({ finalizedAt: -1 })
+        .populate({
+          path: 'usuario',
+          select: 'num_empleado nombre dependencia grupo',
+          populate: {
+            path: 'dependencia',
+            model: 'CatalogoDependencia',
+            select: 'dependencia clave',
+          },
+        })
+        .sort({ [sortBy]: sortDirection })
         .skip(skip)
         .limit(limit)
         .lean()
