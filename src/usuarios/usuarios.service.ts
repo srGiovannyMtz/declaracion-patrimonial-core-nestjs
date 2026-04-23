@@ -192,21 +192,45 @@ export class UsuariosService {
 
   async search(
     query: BuscarUsuariosDto,
-    page = 1,
-    limit = 10
   ): Promise<PaginationResult<UsuarioDocumento>> {
-    const skip = (page - 1) * limit;
-    const { num_empleado, nombre, correo, dependencia, grupo, activo } = query;
-    const searchQuery: any = {};
+    const {
+      num_empleado,
+      nombre,
+      correo,
+      grupo,
+      roles,
+      activo,
+      page = 1,
+      limit = 10,
+    } = query;
 
-    if (num_empleado) searchQuery.num_empleado = { $regex: num_empleado, $options: 'i' };
-    if (nombre) searchQuery.nombre = { $regex: nombre, $options: 'i' };
-    if (correo) searchQuery.correo = { $regex: correo, $options: 'i' };
-    if (dependencia && Types.ObjectId.isValid(dependencia)) {
-      searchQuery.dependencia = new Types.ObjectId(dependencia);
+    const skip = (page - 1) * limit;
+    const searchQuery: any = {};
+    const globalTerms = [num_empleado, nombre, correo]
+      .filter((value): value is string => Boolean(value))
+      .map((value) => this.escapeRegexPattern(value));
+
+    const uniqueGlobalTerms = [...new Set(globalTerms)];
+
+    if (uniqueGlobalTerms.length > 0) {
+      searchQuery.$or = uniqueGlobalTerms.flatMap((term) => [
+        { num_empleado: { $regex: term, $options: 'i' } },
+        { nombre: { $regex: term, $options: 'i' } },
+        { correo: { $regex: term, $options: 'i' } },
+      ]);
     }
-    if (grupo) searchQuery.grupo = grupo;
-    if (activo !== undefined) searchQuery.activo = activo;
+
+    if (grupo) {
+      searchQuery.grupo = grupo;
+    }
+
+    if (roles?.length) {
+      searchQuery.roles = { $in: [...new Set(roles)] };
+    }
+
+    if (activo !== undefined) {
+      searchQuery.activo = activo;
+    }
 
     const [data, total] = await Promise.all([
       this.usuarioModel.find(searchQuery)
@@ -497,6 +521,10 @@ export class UsuariosService {
       throw new NotFoundException('Usuario no encontrado');
     }
     return usuarioActualizado;
+  }
+
+  private escapeRegexPattern(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
  

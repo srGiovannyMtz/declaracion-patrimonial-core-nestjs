@@ -16,7 +16,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useGlobalInterceptors(app.get(AuditoriaInterceptor));
   app.enableCors({
-    origin: ['http://172.31.11.94:4017', 'http://localhost:3000'],
+    origin: ['http://172.31.11.94:4017', 'http://localhost:3000', 'https://declaracionpatrimonial.pruebas.tlajomulco.gob.mx', 'https://declaracionpatrimonial.tlajomulco.gob.mx'],
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE'],
     preflightContinue: false,
