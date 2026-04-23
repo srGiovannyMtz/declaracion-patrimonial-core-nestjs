@@ -503,6 +503,20 @@ export class UsuariosService {
     };
   }
 
+  async validarPassword(usuario_id: string, password: string) {
+    const usuario = await this.usuarioModel.findById(usuario_id).select('+password');
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const isMatch = await bcrypt.compare(password, usuario.password);
+    if (!isMatch) {
+      throw new UnauthorizedException('La contraseña es incorrecta');
+    }
+
+    return { valid: true };
+  }
+
   private async actualizarPassword(usuario_id: string, password: string) {
     const hashedPassword = await bcrypt.hash(password, 10);
     const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
