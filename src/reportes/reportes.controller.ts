@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Post,
   Res,
   StreamableFile,
@@ -26,6 +27,18 @@ import { ReportesService } from './reportes.service';
 @Controller('reportes')
 export class ReportesController {
   constructor(private readonly reportesService: ReportesService) {}
+
+  @Get('dashboard')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @ApiOperation({ summary: 'Obtener estadísticas para dashboard' })
+  @ApiResponse({
+    status: 200,
+    description: 'Estadísticas del dashboard obtenidas correctamente',
+  })
+  async obtenerDashboardEstadisticas() {
+    return this.reportesService.obtenerDashboardEstadisticas();
+  }
 
   @Post('excel')
   @UseGuards(JwtAuthGuard, RolesGuard)
