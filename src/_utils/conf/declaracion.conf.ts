@@ -2,6 +2,9 @@ export const declaracionConfiguracion = {
   NOMBRE_INSTINTUCION: 'AYUNTAMIENTO DE TLAJOMULCO DE ZUÑIGA',
 };
 
+/** Año mínimo del ejercicio para reutilizar respuestas de una declaración concluida (alineado al schema vigente). */
+export const DECLARACION_YEAR_MIN_REUTILIZAR_RESPUESTAS = 2025;
+
 export const DECLARACION_TIPOS = {
   INICIAL: 'INICIAL',
   MODIFICACION: 'MODIFICACION',
