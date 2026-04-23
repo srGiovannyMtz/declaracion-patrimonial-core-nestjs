@@ -19,6 +19,7 @@ import {
   DECLARACION_CATEGORIAS_EXCLUIR_POR_TIPO,
   DECLARACION_FORMATOS,
   DECLARACION_TIPOS,
+  DECLARACION_YEAR_MIN_REUTILIZAR_RESPUESTAS,
   declaracionConfiguracion,
 } from 'src/_utils/conf/declaracion.conf';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
@@ -115,7 +116,8 @@ export class DeclaracionesService {
         declaracionAnterior = await this.declaracionModel
           .findOne({
             usuario: usuarioObjectId,
-            estatusDeclaracion: 'CONCLUIDA',
+            estatusDeclaracion: EstatusDeclaracionEnum.CONCLUIDA,
+            year: { $gte: DECLARACION_YEAR_MIN_REUTILIZAR_RESPUESTAS },
           })
           .sort({ createdAt: -1 })
           .lean()
