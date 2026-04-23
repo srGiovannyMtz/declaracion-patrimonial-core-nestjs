@@ -54,7 +54,14 @@ export class RegimenMatrimonial {
   clave: string;
 
   @Prop({
-    enum: ['Sociedad Conyugal', 'Separación de Bienes', 'Otro'],
+    enum: [
+      'Sociedad Conyugal',
+      'Separación de Bienes',
+      'Otro',
+      'SOCIEDAD CONYUGAL',
+      'SEPARACIÓN DE BIENES',
+      'OTRO',
+    ],
     example: 'Separación de Bienes',
   })
   valor: string;

@@ -39,7 +39,7 @@ class DependienteEconomico {
   @Prop()
   habitaDomicilioDeclarante: boolean;
 
-  @Prop({ enum: ['MEXICO', 'EXTRANJERO', 'SE_DESCONOCE'], required: true })
+  @Prop({ enum: ['MEXICO', 'EXTRANJERO', 'SE_DESCONOCE'], required: false })
   lugarDondeReside: string;
 
   @Prop({ type: () => DomicilioMexico })
