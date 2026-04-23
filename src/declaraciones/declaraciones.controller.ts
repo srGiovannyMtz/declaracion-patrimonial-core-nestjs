@@ -10,6 +10,7 @@ import {
   Res,
   Req,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { DeclaracionesService } from './declaraciones.service';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
@@ -35,6 +36,8 @@ import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
 import { MediaService } from 'src/media/media.service';
 import { DocumentosIngresosResponseDto } from './dto/documentos-ingresos-response.dto';
 import { DeclarationPdfData } from './pdf/declaration-pdf.generator';
+import { DarDeBajaDeclaracionDto } from './dto/dar-de-baja-declaracion.dto';
+import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -310,6 +313,38 @@ export class DeclaracionesController {
       'Content-Disposition': `attachment; filename="declaracion-patrimonial-${declaracionId}.pdf"`,
     });
     res.send(pdfBuffer);
+  }
+
+  @Patch(':id/dar-de-baja')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.SUPER_ADMINISTRADOR)
+  @ApiOperation({ summary: 'Dar de baja (soft delete) una declaración concluida' })
+  @ApiParam({ name: 'id', description: 'ID de la declaración' })
+  @ApiResponse({ status: 200, description: 'Declaración dada de baja exitosamente' })
+  @ApiResponse({ status: 400, description: 'La declaración no está en estatus CONCLUIDA' })
+  @ApiResponse({ status: 403, description: 'Solo el SUPER_ADMINISTRADOR puede realizar esta acción' })
+  @ApiResponse({ status: 404, description: 'Declaración no encontrada' })
+  async darDeBajaDeclaracion(
+    @Param('id') id: string,
+    @Body() dto: DarDeBajaDeclaracionDto,
+    @Req() req: Request & { user?: { id: string } },
+  ) {
+    const adminId = (req as any).user?.id;
+    if (!adminId) {
+      throw new ForbiddenException('No se pudo identificar al usuario autenticado');
+    }
+
+    const resultado = await this.declaracionesService.darDeBajaDeclaracion(
+      id,
+      dto.motivo,
+      adminId,
+    );
+
+    return {
+      success: true,
+      message: 'Declaración dada de baja exitosamente',
+      data: resultado,
+    };
   }
 
   @Get(':declaracionId/descargar-pdf-transparencia')

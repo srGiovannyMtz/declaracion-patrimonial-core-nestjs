@@ -151,10 +151,17 @@ export class OwnerOrAdminGuard implements CanActivate {
 
     return roles.some((role) => {
       if (typeof role === 'string') {
-        return role === RolesUsuarioEnum.ADMINISTRADOR || role === 'ADMIN';
+        return (
+          role === RolesUsuarioEnum.ADMINISTRADOR ||
+          role === RolesUsuarioEnum.SUPER_ADMINISTRADOR ||
+          role === 'ADMIN'
+        );
       }
 
-      return role?.clave === RolesUsuarioEnum.ADMINISTRADOR;
+      return (
+        role?.clave === RolesUsuarioEnum.ADMINISTRADOR ||
+        role?.clave === RolesUsuarioEnum.SUPER_ADMINISTRADOR
+      );
     });
   }
 

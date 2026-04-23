@@ -42,7 +42,13 @@ export class DeclaracionesService {
     }
 
     return this.declaracionModel
-      .find({ usuario: new Types.ObjectId(usuarioId) }, { declaracion: 0 })
+      .find(
+        {
+          usuario: new Types.ObjectId(usuarioId),
+          estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA },
+        },
+        { declaracion: 0 },
+      )
       .sort({ createdAt: -1 })
       .lean()
       .exec();
@@ -60,16 +66,20 @@ export class DeclaracionesService {
         `Usuario con número de empleado ${num_empleado} no encontrado`,
       );
     }
+    const baseQuery = {
+      usuario: usuario._id,
+      estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA },
+    };
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
       this.declaracionModel
-        .find({ usuario: usuario._id }, { declaracion: 0 })
+        .find(baseQuery, { declaracion: 0 })
         .skip(skip)
         .limit(limit)
         .sort({ createdAt: -1 })
         .lean()
         .exec(),
-      this.declaracionModel.countDocuments({ usuario: usuario._id }),
+      this.declaracionModel.countDocuments(baseQuery),
     ]);
     return {
       declaraciones: data,
@@ -185,6 +195,11 @@ export class DeclaracionesService {
           'Declaración no encontrada o no está asociada con el usuario.',
         );
       }
+      if (declaracion.estatusDeclaracion === EstatusDeclaracionEnum.BAJA) {
+        throw new BadRequestException(
+          'No se puede modificar una declaración dada de baja.',
+        );
+      }
 
       const result = await this.declaracionModel.updateOne(
         { _id: id_declaracion },
@@ -217,10 +232,11 @@ export class DeclaracionesService {
     try {
       const pageTmp = page ? page : 1;
       const pageSizeTmp = page ? pageSize : 10;
-      const totalItems = await this.declaracionModel.countDocuments().exec();
+      const sinBaja = { estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA } };
+      const totalItems = await this.declaracionModel.countDocuments(sinBaja).exec();
       const totalPages = Math.ceil(totalItems / pageSizeTmp);
       const resp = await this.declaracionModel
-        .find()
+        .find(sinBaja)
         .populate({
           path: 'declaraciones',
         })
@@ -248,7 +264,7 @@ export class DeclaracionesService {
     pageSize: number,
   ) {
     try {
-      let query = {};
+      let query: any = { estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA } };
       const pageTmp = page ? page : 1;
       const pageSizeTmp = pageSize ? pageSize : 10;
       const totalItems = await this.declaracionModel
@@ -258,6 +274,7 @@ export class DeclaracionesService {
       if (filter) {
         const regexFilter = new RegExp(`^${diacritics.remove(filter)}`, 'iu');
         query = {
+          estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA },
           $or: [{ 'metadata.tipo': { $regex: regexFilter } }],
         };
       }
@@ -290,6 +307,9 @@ export class DeclaracionesService {
     try {
       const idTmp = new Types.ObjectId(id);
       const resp = await this.declaracionModel.findById(idTmp).exec();
+      if (resp?.estatusDeclaracion === EstatusDeclaracionEnum.BAJA) {
+        return null;
+      }
       return resp;
     } catch (error) {
       Logger.error(error);
@@ -317,7 +337,10 @@ export class DeclaracionesService {
       );
     }
     const declaraciones = await this.declaracionModel
-      .find({ usuario: usuario._id })
+      .find({
+        usuario: usuario._id,
+        estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA },
+      })
       .lean();
 
     if (!declaraciones || declaraciones.length === 0) {
@@ -339,7 +362,7 @@ export class DeclaracionesService {
     };
   }
   async filtrarDeclaracionesAvanzado(filtros: any, page = 1, limit = 10) {
-    const query: any = {};
+    const query: any = { estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA } };
 
     if (filtros.num_empleado) {
       const usuario = await this.usuarioService.findOneByNumEmpleado(
@@ -563,18 +586,69 @@ export class DeclaracionesService {
     }
   }
 
+  async darDeBajaDeclaracion(
+    declaracionId: string,
+    motivo: string,
+    adminId: string,
+  ): Promise<DeclaracionDocumento> {
+    if (!Types.ObjectId.isValid(declaracionId)) {
+      throw new BadRequestException('ID de declaración no válido');
+    }
+    if (!Types.ObjectId.isValid(adminId)) {
+      throw new BadRequestException('ID de administrador no válido');
+    }
+
+    const declaracion = await this.declaracionModel.findById(declaracionId).exec();
+    if (!declaracion) {
+      throw new NotFoundException('Declaración no encontrada');
+    }
+    if (declaracion.estatusDeclaracion !== EstatusDeclaracionEnum.CONCLUIDA) {
+      throw new BadRequestException(
+        'Solo se pueden dar de baja declaraciones con estatus CONCLUIDA',
+      );
+    }
+
+    const admin = await this.usuarioService.findById(adminId);
+    const adminNombre = admin?.nombre ?? 'Desconocido';
+
+    const actualizada = await this.declaracionModel
+      .findByIdAndUpdate(
+        declaracionId,
+        {
+          $set: {
+            estatusDeclaracion: EstatusDeclaracionEnum.BAJA,
+            motivoBaja: motivo,
+            fechaBaja: new Date(),
+            dadoDeBajaPor: new Types.ObjectId(adminId),
+            dadoDeBajaPorNombre: adminNombre,
+            'metadata.actualizacion': new Date(),
+          },
+        },
+        { new: true, runValidators: true },
+      )
+      .populate('usuario', 'num_empleado nombre')
+      .exec();
+
+    if (!actualizada) {
+      throw new NotFoundException('Error al actualizar la declaración');
+    }
+
+    return actualizada;
+  }
+
   // Método auxiliar para validar transiciones de estatus
   private validarTransicionEstatus(
     estatusActual: EstatusDeclaracionEnum,
     nuevoEstatus: EstatusDeclaracionEnum,
   ): void {
-    const transicionesPermitidas = {
+    const transicionesPermitidas: Partial<Record<EstatusDeclaracionEnum, EstatusDeclaracionEnum[]>> = {
       [EstatusDeclaracionEnum.ABIERTA]: [
         EstatusDeclaracionEnum.CONCLUIDA,
         EstatusDeclaracionEnum.CANCELADA,
       ],
       [EstatusDeclaracionEnum.CONCLUIDA]: [EstatusDeclaracionEnum.ABIERTA],
       [EstatusDeclaracionEnum.CANCELADA]: [EstatusDeclaracionEnum.ABIERTA],
+      [EstatusDeclaracionEnum.BAJA]: [],
     };
 
     if (!transicionesPermitidas[estatusActual]?.includes(nuevoEstatus)) {

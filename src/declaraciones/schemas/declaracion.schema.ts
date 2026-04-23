@@ -30,6 +30,18 @@ export class Declaracion {
 
   @Prop({ default: true })
   transparencia: boolean;
+
+  @Prop({ required: false })
+  motivoBaja: string;
+
+  @Prop({ required: false })
+  fechaBaja: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'usuarios', required: false })
+  dadoDeBajaPor: Types.ObjectId;
+
+  @Prop({ required: false })
+  dadoDeBajaPorNombre: string;
 }
 
 export const DeclaracionSchema = SchemaFactory.createForClass(Declaracion);

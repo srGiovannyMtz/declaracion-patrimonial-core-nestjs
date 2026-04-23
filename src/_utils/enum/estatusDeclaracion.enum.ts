@@ -4,4 +4,5 @@ export enum EstatusDeclaracionEnum {
     CONCLUIDA = 'CONCLUIDA',
     CANCELADA = 'CANCELADA',
     OMISO = 'OMISO',
+    BAJA = 'BAJA',
 }
