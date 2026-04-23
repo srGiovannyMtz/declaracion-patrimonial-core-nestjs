@@ -48,3 +48,13 @@ export const DECLARACION_CATEGORIAS_BASE = {
     'fideicomisos',
   ],
 };
+
+export const DECLARACION_CATEGORIAS_EXCLUIR_POR_TIPO: Record<string, string[]> = {
+  MODIFICACION: ['actividadAnualAnterior'],
+};
+
+export const DECLARACION_CATEGORIA_ALIAS: Record<string, string> = {
+  prestamoOComodato: 'prestamoComodato',
+  prestamosComodatos: 'prestamoComodato',
+  representacion: 'representaciones',
+};

@@ -41,7 +41,7 @@ export class SituacionPatrimonial {
   @Prop({ required: true, type: () => Ingresos })
   ingresos: Ingresos;
 
-  @Prop({ required: true, type: () => ActividadAnualAnterior })
+  @Prop({ required: false, type: () => ActividadAnualAnterior })
   actividadAnualAnterior: ActividadAnualAnterior;
 
   @Prop({ type: () => BienesInmuebles })

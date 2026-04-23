@@ -14,7 +14,9 @@ import {
 } from './schemas/declaracion.schema';
 import { Metadata } from './schemas/metadata.schema';
 import {
+  DECLARACION_CATEGORIA_ALIAS,
   DECLARACION_CATEGORIAS_BASE,
+  DECLARACION_CATEGORIAS_EXCLUIR_POR_TIPO,
   DECLARACION_FORMATOS,
   DECLARACION_TIPOS,
   declaracionConfiguracion,
@@ -133,9 +135,28 @@ export class DeclaracionesService {
       nuevaDeclaracion.estatusDeclaracion = EstatusDeclaracionEnum.ABIERTA;
 
       if (declaracionAnterior && declaracionAnterior.declaracion) {
-        nuevaDeclaracion.declaracion = JSON.parse(
-          JSON.stringify(declaracionAnterior.declaracion),
-        );
+        const limpiarCamposInternosMongo = (value: unknown): unknown => {
+          if (value instanceof Date) {
+            return new Date(value);
+          }
+          if (Array.isArray(value)) {
+            return value.map((item) => limpiarCamposInternosMongo(item));
+          }
+          if (value && typeof value === 'object') {
+            const obj = value as Record<string, unknown>;
+            const limpio: Record<string, unknown> = {};
+            Object.entries(obj).forEach(([key, val]) => {
+              if (key === '_id' || key === '__v') return;
+              limpio[key] = limpiarCamposInternosMongo(val);
+            });
+            return limpio;
+          }
+          return value;
+        };
+
+        nuevaDeclaracion.declaracion = limpiarCamposInternosMongo(
+          declaracionAnterior.declaracion,
+        ) as Declaracion['declaracion'];
       }
 
       const resp = await this.declaracionModel.create(nuevaDeclaracion);
@@ -595,38 +616,45 @@ export class DeclaracionesService {
       throw new NotFoundException('Declaración no encontrada');
     }
 
-    const tipoDeclaracion = declaracion.metadata?.tipo; // INICIAL, MODIFICACION, CONCLUSION
+    const tipoDeclaracion = declaracion.metadata?.tipo || ''; // INICIAL, MODIFICACION, CONCLUSION
+    const tipoDeclaracionNormalizado = diacritics
+      .remove(tipoDeclaracion)
+      .trim()
+      .toUpperCase();
     const tipoFormato = declaracion.metadata?.declaracionCompleta
-      ? 'COMPLETA'
-      : 'SIMPLIFICADA';
+      ? DECLARACION_FORMATOS.COMPLETA
+      : DECLARACION_FORMATOS.SIMPLIFICADA;
 
     // 🔹 Categorías esperadas según el formato
-    let categoriasEsperadas = [...DECLARACION_CATEGORIAS_BASE[tipoFormato]];
-
-    // 'actividadAnualAnterior' solo aplica en INICIAL y CONCLUSION
-    if (tipoDeclaracion === 'MODIFICACION') {
-      categoriasEsperadas = categoriasEsperadas.filter(
-        (c) => c !== 'actividadAnualAnterior',
-      );
-    }
+    const categoriasBase = [...(DECLARACION_CATEGORIAS_BASE[tipoFormato] || [])];
+    const categoriasExcluidas =
+      DECLARACION_CATEGORIAS_EXCLUIR_POR_TIPO[tipoDeclaracionNormalizado] || [];
+    const categoriasEsperadas = categoriasBase.filter(
+      (categoria) => !categoriasExcluidas.includes(categoria),
+    );
 
     // 🔹 Extraemos las categorías completadas en Situacion Patrimonial e Interes
     const situacion = declaracion.declaracion?.situacionPatrimonial || {};
     const interes = declaracion.declaracion?.interes || {};
 
+    const normalizarCategoria = (categoria: string) =>
+      DECLARACION_CATEGORIA_ALIAS[categoria] || categoria;
+
     const categoriasCompletadas = [
       ...Object.keys(situacion).filter((key) => situacion[key] != null),
       ...Object.keys(interes).filter((key) => interes[key] != null),
-    ];
+    ].map(normalizarCategoria);
+    const categoriasCompletadasUnicas = [...new Set(categoriasCompletadas)];
 
     // 🔹 Calculamos las faltantes
     const faltantes = categoriasEsperadas.filter(
-      (categoria) => !categoriasCompletadas.includes(categoria),
+      (categoria) => !categoriasCompletadasUnicas.includes(categoria),
     );
 
     const progreso = Math.round(
-      (categoriasCompletadas.filter((c) => categoriasEsperadas.includes(c))
-        .length /
+      (categoriasCompletadasUnicas.filter((c) =>
+        categoriasEsperadas.includes(c),
+      ).length /
         categoriasEsperadas.length) *
         100,
     );
