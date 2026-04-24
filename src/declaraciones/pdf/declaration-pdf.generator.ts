@@ -123,10 +123,11 @@ function getBaseStyles(baseUrl: string): string {
     ${fontFaces}
     html { -webkit-print-color-adjust: exact; }
     body { font-family: 'CoreRhino', sans-serif; margin: 0; padding: 0; font-size: 10pt; }
-    @page { size: A4 landscape; margin: 1.5cm 2cm; }
+    @page { size: A4 landscape; margin: 0.6cm 2cm 1.5cm 2cm; }
     .table { width: 100%; border-collapse: collapse; background-color: transparent; border: none; }
-    .td-label { width: 50%; text-align: left; padding: 3px 5px; font-weight: bold; font-size: 9pt; border: none; }
-    .td-value { width: 50%; text-align: left; padding: 3px 5px; font-size: 9pt; border: none; }
+    .td-label { width: 50%; text-align: left; padding: 4px 6px; font-weight: bold; font-size: 9pt; border: none; }
+    .td-value { width: 50%; text-align: left; padding: 4px 6px; font-size: 9pt; border: none; }
+    .q-table { border: 1px solid #e2e8f0; border-radius: 3px; margin-bottom: 0.2cm; overflow: hidden; }
     h1 { margin: 0.5cm 0 0.0 0; }
     h2 { margin: 0; }
     .header-table { width: 100%; border-collapse: collapse; margin-bottom: 0.5cm; }
@@ -145,9 +146,14 @@ export function generateDeclarationHtml(data: DeclarationPdfData, transparency: 
   const { declaracion, usuario, declaracionId, year, createdAt, finalizedAt, estatusDeclaracion, metadata } = data;
 
   const baseUrl = process.env.APP_URL || 'http://localhost:3001';
-  const encabezadoSrc = loadImageBase64('tlj_logotlajo_declaracion_encabezado.png');
+  const logoOicSrc = loadImageBase64('TLJ_LogoOIC_1022x441.png');
+  const declaracionPatrimonialSrc = loadImageBase64('TLJ_DeclaracionPatrimonial.png');
 
-  const opts: RowOptions = { transparency };
+  const tipoDeclaracion = (metadata?.tipo ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+  const opts: RowOptions = { transparency, tipoDeclaracion };
 
   const badgeClass = estatusDeclaracion === 'CONCLUIDA' ? 'badge-concluida' : 'badge-abierta';
   const formatoLabel = metadata?.declaracionCompleta ? 'Completa' : 'Simplificada';
@@ -160,10 +166,13 @@ export function generateDeclarationHtml(data: DeclarationPdfData, transparency: 
 
   // Header del documento
   const documentHeader = `
-    <div style="width: 100%; margin-bottom: 0.4cm;">
-      <img src="${encabezadoSrc}" style="width: 100%; display: block;" />
+    <div style="position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; width: 100%;">
+        <img src="${logoOicSrc}" style="width: 6cm; height: 3cm; object-fit: contain; display: block;" />
+        <img src="${declaracionPatrimonialSrc}" style="width: 6cm; height: 3cm; object-fit: contain; display: block;" />
+      </div>
     </div>
-    <h1 style="text-align: center; font-size: 14pt; margin-bottom: 0.3cm;">
+    <h1 style="text-align: center; font-size: 14pt; margin: 2.3cm 0 0.3cm 0;">
       Declaración ${metadata?.tipo ?? ''}
     </h1>
     <table class="header-table">

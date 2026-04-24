@@ -30,16 +30,24 @@ export function renderBienesInmuebles(data: any, color: string, opts: RowOptions
         rows += row('Forma de Adquisición', catalogValue(bien.formaAdquisicion), opts);
         rows += row('Forma de Pago', bien.formaPago, opts);
         rows += row('Valor de Adquisición', formatMonto(bien.valorAdquisicion), opts);
+        rows += row('Moneda', bien.valorAdquisicion?.moneda, opts);
         rows += row('Fecha de Adquisición', formatDate(bien.fechaAdquisicion), opts);
         rows += row('Dato de Identificación', bien.datoIdentificacion, { ...opts, censored: true });
         rows += row('Valor Conforme a', bien.valorConformeA, opts);
+
+        if (bien.tipoOperacion === 'BAJA' && bien.motivoBaja) {
+          rows += row('Motivo de Baja', catalogValue(bien.motivoBaja), opts);
+          if (bien.motivoBaja?.clave === 'OTRO') {
+            rows += row('Especifique Motivo', bien.motivoBaja?.valor, opts);
+          }
+        }
 
         if (bien.domicilioMexico) {
           const dm = bien.domicilioMexico;
           rows += row('Ubicación - Calle', dm.calle, { ...opts, censored: true });
           rows += row('Ubicación - Número Exterior', dm.numeroExterior, { ...opts, censored: true });
           rows += row('Ubicación - Número Interior', dm.numeroInterior, { ...opts, censored: true });
-          rows += row('Ubicación - Ciudad / Localidad', dm.coloniaLocalidad, { ...opts, censored: true });
+          rows += row('Ubicación - Colonia / Localidad', dm.coloniaLocalidad, { ...opts, censored: true });
           rows += row('Ubicación - Municipio / Alcaldía', dm.municipioAlcaldia?.valor ?? dm.municipioAlcaldia, { ...opts, censored: true });
           rows += row('Ubicación - Entidad Federativa', dm.entidadFederativa?.valor ?? dm.entidadFederativa, { ...opts, censored: true });
           rows += row('Ubicación - Código Postal', dm.codigoPostal, { ...opts, censored: true });

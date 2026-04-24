@@ -2,6 +2,9 @@ export const declaracionConfiguracion = {
   NOMBRE_INSTINTUCION: 'AYUNTAMIENTO DE TLAJOMULCO DE ZUÑIGA',
 };
 
+/** Año mínimo del ejercicio para reutilizar respuestas de una declaración concluida (alineado al schema vigente). */
+export const DECLARACION_YEAR_MIN_REUTILIZAR_RESPUESTAS = 2025;
+
 export const DECLARACION_TIPOS = {
   INICIAL: 'INICIAL',
   MODIFICACION: 'MODIFICACION',
@@ -47,4 +50,14 @@ export const DECLARACION_CATEGORIAS_BASE = {
     'beneficiosPrivados',
     'fideicomisos',
   ],
+};
+
+export const DECLARACION_CATEGORIAS_EXCLUIR_POR_TIPO: Record<string, string[]> = {
+  MODIFICACION: ['actividadAnualAnterior'],
+};
+
+export const DECLARACION_CATEGORIA_ALIAS: Record<string, string> = {
+  prestamoOComodato: 'prestamoComodato',
+  prestamosComodatos: 'prestamoComodato',
+  representacion: 'representaciones',
 };

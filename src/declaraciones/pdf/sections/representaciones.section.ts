@@ -1,4 +1,4 @@
-import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, formatDate, RowOptions, itemCensurado } from '../helpers/row.helper';
+import { row, sectionHeader, ningunoText, seccionNoCompletada, questionnaireHeader, questionnaireFooter, questionnaireTable, catalogValue, formatDate, sectorRows, RowOptions, itemCensurado } from '../helpers/row.helper';
 import { formatMonto } from '../helpers/monto.helper';
 
 export function renderRepresentaciones(data: any, color: string, opts: RowOptions): string {
@@ -34,8 +34,8 @@ export function renderRepresentaciones(data: any, color: string, opts: RowOption
       rows += row('Nombre / Razón Social', r.nombreRazonSocial, censurarPersona ? { ...opts, censored: true } : opts);
       rows += row('RFC', r.rfc, { ...opts, censored: true });
       rows += row('¿Recibe Remuneración?', r.recibeRemuneracion === true ? 'Sí' : r.recibeRemuneracion === false ? 'No' : 'Sin dato', opts);
-      rows += row('Monto Mensual', formatMonto(r.montoMensual), opts);
-      rows += row('Sector', catalogValue(r.sector), opts);
+      rows += row('Monto Mensual Neto de su representacion', formatMonto(r.montoMensual), opts);
+      rows += sectorRows(r.sector, opts);
       if (r.ubicacion) {
         rows += row('País', r.ubicacion.pais, opts);
         rows += row('Entidad Federativa', catalogValue(r.ubicacion.entidadFederativa), opts);

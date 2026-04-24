@@ -49,6 +49,9 @@
       margin-bottom: 2px;
     }
 
+    .margin-general {
+      margin: 1px;
+    }
     .credenciales-text {
       font-size: 11pt;
       margin: 0 0 1px 0;
@@ -79,6 +82,14 @@
     .lineas-firma {
       margin-bottom: 4px
     }
+
+    .encabezado-derecha {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      text-align: right;
+      margin-bottom: 6px;
+    }
   </style>
 </head>
 
@@ -86,10 +97,13 @@
 
   <div class='main-content'>
     <img class='header-img' src='[IMAGE_URL]' alt='Encabezado Tlajomulco' style="margin-bottom: 40px;">
-    <p class="body-text" >FOLIO: [FOLIO]</p>
-    <p class="body-text">Fecha: [FECHA_ACTUAL]</p>
-    <p class="body-text">Municipio de Tlajomulco de Zúñiga</p>
-    <p class="subtitulo-text">[USUARIO]</p>
+    <div class="encabezado-derecha">
+      <p class="body-text margin-general">Municipio de Tlajomulco de Zúñiga</p>
+      <p class="body-text margin-general">Fecha finalización: [FECHA_FINALIZACION]</p>
+    </div>
+    <p class="subtitulo-text " >FOLIO: [FOLIO]</p>
+    <p class="subtitulo-text margin-general">[USUARIO]</p>
+    <p class="subtitulo-text margin-general">Número de empleado: [NUM_EMPLEADO]</p>
     <p class="body-text">
       PRESENTE
     </p>
@@ -122,7 +136,7 @@
       AVISO DE CONFIDENCIALIDAD
     </p>
     <p class="body-text" style="margin-bottom: 40px;">
-      El Órgano Interno de Control municipal, con domicilio en la Calle Independencia Sur No. 105 Col. Centro C.P.
+      El Órgano Interno de Control municipal, con domicilio en la Calle Vallarta No. 59 C Poniente, Col. Centro C.P.
       45640, Tlajomulco de Zúñiga, Jalisco hace de su conocimiento que se considerará información confidencial aquella
       prevista en el artículo 21 de la Ley de Transparencia y Acceso a la Información Pública del Estado de Jalisco y
       sus Municipios; Asi como lo establecido en el art.3 Fracción IX y X de la Ley de Protección de Datos en Posesión

@@ -14,6 +14,7 @@ import { generateDeclarationHtml, DeclarationPdfData } from 'src/declaraciones/p
 
 @Injectable()
 export class DocumentosService {
+  private readonly temporaryDocumentTtlMs = 5 * 60 * 1000;
   private temporaryStorage: Map<string, TemporaryDocument> = new Map();
   constructor() { }
 
@@ -40,10 +41,12 @@ export class DocumentosService {
     const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
     const fechaFormateada = format(new Date(), 'dd/MM/yyyy');
+    const linkLogin = process.env.NEXT_URL_SERVER_WEB || 'http://localhost:3000';
 
     return htmlTemplate
       .replace('[FECHA]', fechaFormateada)
       .replace('[IMAGE_URL]', imageUrl)
+      .replaceAll('[LOGIN_LINK]', linkLogin)
       .replace('[USUARIO]', usuario.nombre.toUpperCase())
       .replace('[NUM_EMPLEADO]', usuario.num_empleado)
       .replace('[CURP]', usuario.curp)
@@ -51,10 +54,10 @@ export class DocumentosService {
   }
 
 
-  async generateAcuseDeclaracionBuffer(declaracion: DeclaracionDocumento, usuarioNombre: string): Promise<Buffer> {
+  async generateAcuseDeclaracionBuffer(declaracion: DeclaracionDocumento, usuarioNombre: string, numEmpleado: string): Promise<Buffer> {
     try {
       const folio = declaracion._id.toString();
-      const htmlContent = await this.renderAcuseTemplate(declaracion, usuarioNombre, folio);
+      const htmlContent = await this.renderAcuseTemplate(declaracion, usuarioNombre, folio, numEmpleado);
       return await this.generatePdf(htmlContent, 'letter');
     } catch (error) {
       throw new InternalServerErrorException('Error al generar el acuse de declaración');
@@ -64,7 +67,8 @@ export class DocumentosService {
   private async renderAcuseTemplate(
     declaracion: Declaracion,
     usuarioNombre: string,
-    folio: string
+    folio: string,
+    numEmpleado: string
   ): Promise<string> {
     const htmlFilePath = path.join(
       __dirname,
@@ -78,17 +82,30 @@ export class DocumentosService {
     const baseUrl = process.env.APP_URL || 'http://localhost:3001';
     const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
-
-    const fechaActual = format(new Date(), 'dd/MM/yyyy');
-    const year = new Date().getFullYear();
+    const formatterMx = new Intl.DateTimeFormat('es-MX', {
+      timeZone: 'America/Mexico_City',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const fechaFinalizacion = declaracion.finalizedAt
+      ? formatterMx.format(new Date(declaracion.finalizedAt))
+      : 'N/A';
+    const fechaActual = formatterMx.format(new Date());
 
     return htmlTemplate
       .replace(/\[IMAGE_URL\]/g, imageUrl)
       .replace(/\[FOLIO\]/g, folio)
       .replace(/\[FECHA_ACTUAL\]/g, fechaActual)
+      .replace(/\[FECHA_FINALIZACION\]/g, fechaFinalizacion)
       .replace(/\[USUARIO\]/g, usuarioNombre.toUpperCase())
       .replace(/\[TIPO_DECLARACIÓN\]/g, declaracion.metadata?.tipo || 'N/A')
-      .replace(/\[YEAR\]/g, year.toString())
+      .replace(/\[YEAR\]/g, declaracion.year.toString())
+      .replace(/\[NUM_EMPLEADO\]/g, numEmpleado)
       .replace(/\[TOKEN\]/g, crypto.randomBytes(16).toString('hex'));
   }
 
@@ -121,6 +138,7 @@ export class DocumentosService {
   }
 
   async saveTemporaryResponsiva(usuarioId: string, buffer: Buffer): Promise<string> {
+    this.cleanExpiredDocuments();
     const token = crypto.randomBytes(16).toString('hex');
     const timestamp = Date.now();
 
@@ -133,8 +151,14 @@ export class DocumentosService {
   }
 
   async getResponsivaByToken(token: string): Promise<Buffer> {
+    this.cleanExpiredDocuments();
     const stored = this.temporaryStorage.get(token);
     if (!stored) {
+      throw new NotFoundException('El enlace de descarga ha expirado o no es válido');
+    }
+    const isExpired = Date.now() - stored.timestamp > this.temporaryDocumentTtlMs;
+    if (isExpired) {
+      this.temporaryStorage.delete(token);
       throw new NotFoundException('El enlace de descarga ha expirado o no es válido');
     }
     this.temporaryStorage.delete(token);
@@ -155,11 +179,10 @@ export class DocumentosService {
 
   private cleanExpiredDocuments(): void {
     const now = Date.now();
-    const oneHour = 3600000;
     let deletedCount = 0;
 
     for (const [token, document] of this.temporaryStorage.entries()) {
-      if (now - document.timestamp > oneHour) {
+      if (now - document.timestamp > this.temporaryDocumentTtlMs) {
         this.temporaryStorage.delete(token);
         deletedCount++;
       }

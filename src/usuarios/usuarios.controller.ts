@@ -32,6 +32,7 @@ import { GenerarPasswordDto } from './dto/generar-password';
 import { DocumentosService } from 'src/documentos/documentos.service';
 import { Response } from 'express';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
+import { ValidarPasswordDto } from './dto/validar-password.dto';
 import { ConfigService } from '@nestjs/config';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
@@ -282,6 +283,21 @@ export class UsuariosController {
       success: true,
       usuario: result.usuario,
       message: 'Password actualizado exitosamente',
+    };
+  }
+
+  @Post(':id/validar-password')
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({ strategy: OwnerPolicyStrategy.USER_ID_PARAM, param: 'id' })
+  @HttpCode(HttpStatus.OK)
+  async validarPassword(
+    @Param('id') id: string,
+    @Body() validarPasswordDto: ValidarPasswordDto,
+  ) {
+    await this.usuariosService.validarPassword(id, validarPasswordDto.password);
+    return {
+      success: true,
+      message: 'Contraseña válida',
     };
   }
 }

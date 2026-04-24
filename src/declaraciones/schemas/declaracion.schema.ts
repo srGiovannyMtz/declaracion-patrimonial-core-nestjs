@@ -25,6 +25,7 @@ export class Declaracion {
   @Prop({ required: true, enum: EstatusDeclaracionEnum })
   estatusDeclaracion: EstatusDeclaracionEnum;
 
+  /** Ejercicio fiscal declarado. Reutilización de respuestas solo considera declaraciones concluidas con `year` >= 2025 (ver `DECLARACION_YEAR_MIN_REUTILIZAR_RESPUESTAS`). */
   @Prop({ required: true })
   year: number;
 
