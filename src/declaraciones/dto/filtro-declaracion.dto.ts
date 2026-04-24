@@ -1,5 +1,15 @@
-import { IsOptional, IsString, IsArray, IsNumber } from "class-validator";
+import { IsOptional, IsString, IsArray, IsNumber, IsIn } from "class-validator";
 import { Type } from "class-transformer";
+
+const SORTABLE_FIELDS = [
+  'createdAt',
+  'finalizedAt',
+  'metadata.tipo',
+  'metadata.declaracionCompleta',
+  'estatusDeclaracion',
+  'usuario.nombre',
+  'usuario.num_empleado',
+] as const;
 
 export class FilterDeclaracionesDto {
   @IsOptional()
@@ -44,4 +54,14 @@ export class FilterDeclaracionesDto {
   @Type(() => Number)
   @IsNumber()
   limit?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(SORTABLE_FIELDS)
+  sortBy?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['asc', 'desc'])
+  sortOrder?: 'asc' | 'desc';
 }
