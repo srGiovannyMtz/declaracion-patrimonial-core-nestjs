@@ -57,7 +57,7 @@ export class UsuariosController {
 
   @Post('crear-usuario')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Crear un nuevo usuario',
     description:
@@ -250,7 +250,7 @@ export class UsuariosController {
 
   @Get(':id/historial')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   getHistorial(@Param('id') id: string) {
     return this.usuariosService.getHistorialByUsuario(id);
   }
