@@ -84,9 +84,23 @@ type DashboardResponse = {
   generatedAt: string;
 };
 
-type ConteoMensualTipoAgg = {
+type DashboardChartGranularity = 'month' | 'week';
+
+type DashboardChartBucket = {
+  key: string;
+  label: string;
+};
+
+type DashboardWindow = {
+  fechaInicio: Date;
+  fechaFin: Date;
+  chartGranularity: DashboardChartGranularity;
+  chartBuckets: DashboardChartBucket[];
+};
+
+type ConteoPeriodoTipoAgg = {
   _id: {
-    monthKey: string;
+    bucketKey: string;
     tipo: string;
   };
   total: number;
@@ -129,15 +143,22 @@ export class ReportesService {
     private readonly auditoriaModel: Model<Auditoria>,
   ) {}
 
-  async obtenerDashboardEstadisticas(): Promise<DashboardResponse> {
-    const { fechaInicio, fechaFin, monthKeys, monthLabels } =
-      this.obtenerVentana12MesesMoviles();
+  async obtenerDashboardEstadisticas(
+    month?: string,
+  ): Promise<DashboardResponse> {
+    const { fechaInicio, fechaFin, chartGranularity, chartBuckets } =
+      this.resolverVentanaDashboard(month);
 
     const [chartData, statusData, recentActivities, rendimientoData] =
       await Promise.all([
-        this.obtenerChartData(fechaInicio, fechaFin, monthKeys, monthLabels),
-        this.obtenerStatusData(),
-        this.obtenerRecentActivities(),
+        this.obtenerChartData(
+          fechaInicio,
+          fechaFin,
+          chartGranularity,
+          chartBuckets,
+        ),
+        this.obtenerStatusData(fechaInicio, fechaFin),
+        this.obtenerRecentActivities(fechaInicio, fechaFin),
         this.obtenerRendimientoData(fechaInicio, fechaFin),
       ]);
 
@@ -191,11 +212,41 @@ export class ReportesService {
   private async obtenerChartData(
     fechaInicio: Date,
     fechaFin: Date,
-    monthKeys: string[],
-    monthLabels: Map<string, string>,
+    chartGranularity: DashboardChartGranularity,
+    chartBuckets: DashboardChartBucket[],
   ): Promise<DashboardChartRow[]> {
+    const bucketProjection =
+      chartGranularity === 'week'
+        ? {
+            $concat: [
+              'S',
+              {
+                $toString: {
+                  $ceil: {
+                    $divide: [
+                      {
+                        $dayOfMonth: {
+                          date: '$createdAt',
+                          timezone: 'UTC',
+                        },
+                      },
+                      7,
+                    ],
+                  },
+                },
+              },
+            ],
+          }
+        : {
+            $dateToString: {
+              format: '%Y-%m',
+              date: '$createdAt',
+              timezone: 'UTC',
+            },
+          };
+
     const conteosPorTipo = await this.declaracionModel
-      .aggregate<ConteoMensualTipoAgg>([
+      .aggregate<ConteoPeriodoTipoAgg>([
         {
           $match: {
             createdAt: { $gte: fechaInicio, $lt: fechaFin },
@@ -205,13 +256,7 @@ export class ReportesService {
         {
           $group: {
             _id: {
-              monthKey: {
-                $dateToString: {
-                  format: '%Y-%m',
-                  date: '$createdAt',
-                  timezone: 'UTC',
-                },
-              },
+              bucketKey: bucketProjection,
               tipo: '$metadata.tipo',
             },
             total: { $sum: 1 },
@@ -221,9 +266,9 @@ export class ReportesService {
       .exec();
 
     const chartMap = new Map<string, DashboardChartRow>();
-    for (const monthKey of monthKeys) {
-      chartMap.set(monthKey, {
-        month: monthLabels.get(monthKey) ?? monthKey,
+    for (const chartBucket of chartBuckets) {
+      chartMap.set(chartBucket.key, {
+        month: chartBucket.label,
         inicial: 0,
         modificacion: 0,
         conclusion: 0,
@@ -231,33 +276,41 @@ export class ReportesService {
     }
 
     for (const item of conteosPorTipo) {
-      const row = chartMap.get(item._id.monthKey);
+      const row = chartMap.get(item._id.bucketKey);
       if (!row) {
         continue;
       }
 
       const tipoNormalizado = this.normalizarToken(item._id.tipo);
-      if (tipoNormalizado === this.normalizarToken(TIPO_DECLARACION_ENUM.INICIAL)) {
+      if (
+        tipoNormalizado === this.normalizarToken(TIPO_DECLARACION_ENUM.INICIAL)
+      ) {
         row.inicial += item.total;
       } else if (
-        tipoNormalizado === this.normalizarToken(TIPO_DECLARACION_ENUM.MODIFICACION)
+        tipoNormalizado ===
+        this.normalizarToken(TIPO_DECLARACION_ENUM.MODIFICACION)
       ) {
         row.modificacion += item.total;
       } else if (
-        tipoNormalizado === this.normalizarToken(TIPO_DECLARACION_ENUM.CONCLUSION)
+        tipoNormalizado ===
+        this.normalizarToken(TIPO_DECLARACION_ENUM.CONCLUSION)
       ) {
         row.conclusion += item.total;
       }
     }
 
-    return monthKeys.map((monthKey) => chartMap.get(monthKey)!);
+    return chartBuckets.map(({ key }) => chartMap.get(key)!);
   }
 
-  private async obtenerStatusData(): Promise<DashboardStatusRow[]> {
+  private async obtenerStatusData(
+    fechaInicio: Date,
+    fechaFin: Date,
+  ): Promise<DashboardStatusRow[]> {
     const conteos = await this.declaracionModel
       .aggregate<ConteoEstatusAgg>([
         {
           $match: {
+            createdAt: { $gte: fechaInicio, $lt: fechaFin },
             estatusDeclaracion: {
               $in: [
                 EstatusDeclaracionEnum.ABIERTA,
@@ -285,8 +338,9 @@ export class ReportesService {
       {
         name: 'ABIERTA',
         value:
-          conteosPorEstatus.get(this.normalizarToken(EstatusDeclaracionEnum.ABIERTA)) ??
-          0,
+          conteosPorEstatus.get(
+            this.normalizarToken(EstatusDeclaracionEnum.ABIERTA),
+          ) ?? 0,
       },
       {
         name: 'CONCLUIDA',
@@ -298,14 +352,19 @@ export class ReportesService {
       {
         name: 'OMISO',
         value:
-          conteosPorEstatus.get(this.normalizarToken(EstatusDeclaracionEnum.OMISO)) ??
-          0,
+          conteosPorEstatus.get(
+            this.normalizarToken(EstatusDeclaracionEnum.OMISO),
+          ) ?? 0,
       },
     ];
   }
 
-  private construirPieData(statusData: DashboardStatusRow[]): DashboardPieRow[] {
-    const valueByStatus = new Map(statusData.map((item) => [item.name, item.value]));
+  private construirPieData(
+    statusData: DashboardStatusRow[],
+  ): DashboardPieRow[] {
+    const valueByStatus = new Map(
+      statusData.map((item) => [item.name, item.value]),
+    );
 
     return [
       {
@@ -324,11 +383,25 @@ export class ReportesService {
   }
 
   private async obtenerRecentActivities(
+    fechaInicio: Date,
+    fechaFin: Date,
     limit = 5,
   ): Promise<DashboardActivityRow[]> {
     const logs = (await this.auditoriaModel
       .find(
-        {},
+        {
+          $or: [
+            { timestamp: { $gte: fechaInicio, $lt: fechaFin } },
+            {
+              $and: [
+                {
+                  $or: [{ timestamp: { $exists: false } }, { timestamp: null }],
+                },
+                { createdAt: { $gte: fechaInicio, $lt: fechaFin } },
+              ],
+            },
+          ],
+        },
         {
           _id: 1,
           usuario: 1,
@@ -410,7 +483,12 @@ export class ReportesService {
               concluidas: {
                 $sum: {
                   $cond: [
-                    { $eq: ['$estatusDeclaracion', EstatusDeclaracionEnum.CONCLUIDA] },
+                    {
+                      $eq: [
+                        '$estatusDeclaracion',
+                        EstatusDeclaracionEnum.CONCLUIDA,
+                      ],
+                    },
                     1,
                     0,
                   ],
@@ -478,7 +556,10 @@ export class ReportesService {
       return 'Reporte generado';
     }
 
-    if (log.consulta && !/^\s*(GET|POST|PUT|PATCH|DELETE)\b/i.test(log.consulta)) {
+    if (
+      log.consulta &&
+      !/^\s*(GET|POST|PUT|PATCH|DELETE)\b/i.test(log.consulta)
+    ) {
       return this.toSafeString(log.consulta, 'Actividad registrada');
     }
 
@@ -548,12 +629,15 @@ export class ReportesService {
     return `Hace ${years} ${years === 1 ? 'año' : 'años'}`;
   }
 
-  private obtenerVentana12MesesMoviles(): {
-    fechaInicio: Date;
-    fechaFin: Date;
-    monthKeys: string[];
-    monthLabels: Map<string, string>;
-  } {
+  private resolverVentanaDashboard(month?: string): DashboardWindow {
+    if (!month) {
+      return this.obtenerVentana12MesesMoviles();
+    }
+
+    return this.obtenerVentanaMensual(month);
+  }
+
+  private obtenerVentana12MesesMoviles(): DashboardWindow {
     const now = new Date();
     const fechaInicio = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1),
@@ -567,8 +651,7 @@ export class ReportesService {
       timeZone: 'UTC',
     });
 
-    const monthKeys: string[] = [];
-    const monthLabels = new Map<string, string>();
+    const chartBuckets: DashboardChartBucket[] = [];
 
     for (let i = 0; i < 12; i += 1) {
       const monthDate = new Date(
@@ -583,15 +666,54 @@ export class ReportesService {
       const rawLabel = formatter.format(monthDate);
       const monthLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
 
-      monthKeys.push(monthKey);
-      monthLabels.set(monthKey, monthLabel);
+      chartBuckets.push({
+        key: monthKey,
+        label: monthLabel,
+      });
     }
 
     return {
       fechaInicio,
       fechaFin,
-      monthKeys,
-      monthLabels,
+      chartGranularity: 'month',
+      chartBuckets,
+    };
+  }
+
+  private obtenerVentanaMensual(month: string): DashboardWindow {
+    const monthValue = this.toSafeString(month, '').trim();
+    const monthMatch = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(monthValue);
+
+    if (!monthMatch) {
+      throw new BadRequestException(
+        'El parámetro month debe tener formato YYYY-MM',
+      );
+    }
+
+    const year = Number(monthMatch[1]);
+    const monthIndex = Number(monthMatch[2]) - 1;
+
+    const fechaInicio = new Date(Date.UTC(year, monthIndex, 1));
+    const fechaFin = new Date(Date.UTC(year, monthIndex + 1, 1));
+    const diasEnMes = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+
+    const chartBuckets: DashboardChartBucket[] = [];
+    let weekIndex = 1;
+
+    for (let day = 1; day <= diasEnMes; day += 7) {
+      chartBuckets.push({
+        key: `S${weekIndex}`,
+        label: `Semana ${weekIndex}`,
+      });
+
+      weekIndex += 1;
+    }
+
+    return {
+      fechaInicio,
+      fechaFin,
+      chartGranularity: 'week',
+      chartBuckets,
     };
   }
 
@@ -820,7 +942,7 @@ export class ReportesService {
       }
 
       column.eachCell({ includeEmpty: true }, (cell) => {
-        const cellValue = cell.value ? String(cell.value) : '';
+        const cellValue = this.toSafeString(cell.value, '');
         maxLength = Math.max(maxLength, cellValue.length + 2);
       });
 
@@ -852,7 +974,26 @@ export class ReportesService {
       return fallback;
     }
 
-    const parsed = String(value).trim();
+    if (typeof value === 'string') {
+      const parsed = value.trim();
+      return parsed.length > 0 ? parsed : fallback;
+    }
+
+    if (
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
+    ) {
+      const parsed = `${value}`.trim();
+      return parsed.length > 0 ? parsed : fallback;
+    }
+
+    if (value instanceof Date) {
+      const parsed = value.toISOString().trim();
+      return parsed.length > 0 ? parsed : fallback;
+    }
+
+    const parsed = this.stringifySeguro(value).trim();
     return parsed.length > 0 ? parsed : fallback;
   }
 }
