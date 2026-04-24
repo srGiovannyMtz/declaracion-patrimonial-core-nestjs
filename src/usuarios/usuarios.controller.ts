@@ -13,6 +13,7 @@ import {
   Res,
   NotFoundException,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -75,7 +76,7 @@ export class UsuariosController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Obtener listado de usuarios',
     description: 'Obtiene un listado paginado de todos los usuarios',
@@ -96,13 +97,18 @@ export class UsuariosController {
     type: Number,
     description: 'Límite de resultados por página (por defecto: 10)',
   })
-  findAll(@Query('page') page = 1, @Query('limit') limit = 10) {
-    return this.usuariosService.findAll(page, limit);
+  findAll(
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+    @Query('sortBy') sortBy = 'createdAt',
+    @Query('sortOrder') sortOrder: 'asc' | 'desc' = 'desc',
+  ) {
+    return this.usuariosService.findAll(page, limit, sortBy, sortOrder);
   }
 
   @Get('buscar')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Buscar usuarios',
     description: 'Busca usuarios según criterios específicos',
@@ -173,7 +179,7 @@ export class UsuariosController {
 
   @Get('curp/:curp')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Obtener usuario por CURP',
     description: 'Obtiene los detalles de un usuario específico por su CURP',
@@ -187,7 +193,7 @@ export class UsuariosController {
 
   @Patch(':id/generar-password')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @HttpCode(HttpStatus.OK)
   async generarPassword(
     @Param('id') id: string,
@@ -218,7 +224,7 @@ export class UsuariosController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Actualizar usuario',
     description: 'Actualiza los datos de un usuario existente',
@@ -234,13 +240,24 @@ export class UsuariosController {
   })
   @ApiParam({ name: 'id', description: 'ID del usuario a actualizar' })
   @ApiBody({ type: UpdateUsuarioDto })
-  update(@Param('id') id: string, @Body() updateUsuarioDto: UpdateUsuarioDto) {
-    return this.usuariosService.update(id, updateUsuarioDto);
+  update(
+    @Param('id') id: string,
+    @Body() updateUsuarioDto: UpdateUsuarioDto,
+    @Req() req: any, // 🔥 aquí está la magia
+  ) {
+    return this.usuariosService.update(id, updateUsuarioDto, req.user);
+  }
+
+  @Get(':id/historial')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  getHistorial(@Param('id') id: string) {
+    return this.usuariosService.getHistorialByUsuario(id);
   }
 
   @Patch(':id/estado')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Cambiar estado de usuario',
     description: 'Activa/desactiva un usuario (borrado lógico)',
@@ -255,7 +272,7 @@ export class UsuariosController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({
     summary: 'Eliminar usuario',
     description: 'Elimina un usuario (borrado lógico)',
