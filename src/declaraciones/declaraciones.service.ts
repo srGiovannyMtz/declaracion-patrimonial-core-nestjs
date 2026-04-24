@@ -396,6 +396,21 @@ export class DeclaracionesService {
   ) {
     const query: any = { estatusDeclaracion: { $ne: EstatusDeclaracionEnum.BAJA } };
 
+    if (filtros.folio) {
+      const escapedFolio = filtros.folio.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.$expr = {
+        $regexMatch: {
+          input: { $toString: '$_id' },
+          regex: escapedFolio,
+          options: 'i',
+        },
+      };
+    }
+
+    if (filtros.estatus) {
+      query.estatusDeclaracion = filtros.estatus;
+    }
+
     if (filtros.num_empleado) {
       const usuario = await this.usuarioService.findOneByNumEmpleado(
         filtros.num_empleado,

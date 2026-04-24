@@ -64,4 +64,12 @@ export class FilterDeclaracionesDto {
   @IsString()
   @IsIn(['asc', 'desc'])
   sortOrder?: 'asc' | 'desc';
+
+  @IsOptional()
+  @IsString()
+  folio?: string;
+
+  @IsOptional()
+  @IsString()
+  estatus?: string;
 }

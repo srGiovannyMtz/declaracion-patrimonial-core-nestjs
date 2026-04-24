@@ -29,6 +29,10 @@ export class BuscarUsuariosDto {
 
   @IsString()
   @IsOptional()
+  curp?: string;
+
+  @IsString()
+  @IsOptional()
   grupo?: string;
 
   @Transform(({ value }) => {
