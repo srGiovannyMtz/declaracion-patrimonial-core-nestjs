@@ -13,6 +13,7 @@ import {
   Res,
   NotFoundException,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -239,8 +240,19 @@ export class UsuariosController {
   })
   @ApiParam({ name: 'id', description: 'ID del usuario a actualizar' })
   @ApiBody({ type: UpdateUsuarioDto })
-  update(@Param('id') id: string, @Body() updateUsuarioDto: UpdateUsuarioDto) {
-    return this.usuariosService.update(id, updateUsuarioDto);
+  update(
+    @Param('id') id: string,
+    @Body() updateUsuarioDto: UpdateUsuarioDto,
+    @Req() req: any, // 🔥 aquí está la magia
+  ) {
+    return this.usuariosService.update(id, updateUsuarioDto, req.user);
+  }
+
+  @Get(':id/historial')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  getHistorial(@Param('id') id: string) {
+    return this.usuariosService.getHistorialByUsuario(id);
   }
 
   @Patch(':id/estado')
