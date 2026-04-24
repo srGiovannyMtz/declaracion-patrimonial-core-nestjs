@@ -54,6 +54,11 @@ export class UsuariosService {
       throw new ConflictException('El correo electrónico ya está registrado');
     }
 
+    const existeCurp = await this.usuarioModel.findOne({ curp: data.curp });
+    if (existeCurp) {
+      throw new ConflictException('La CURP ya está registrada');
+    }
+
     const plainPassword = randomBytes(9).toString('base64');
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(plainPassword, salt);
@@ -215,6 +220,7 @@ export class UsuariosService {
       num_empleado,
       nombre,
       correo,
+      curp,
       grupo,
       roles,
       activo,
@@ -227,7 +233,7 @@ export class UsuariosService {
     const skip = (page - 1) * limit;
     const sortDirection = sortOrder === 'asc' ? 1 : -1;
     const searchQuery: any = {};
-    const globalTerms = [num_empleado, nombre, correo]
+    const globalTerms = [num_empleado, nombre, correo, curp]
       .filter((value): value is string => Boolean(value))
       .map((value) => this.escapeRegexPattern(value));
 
@@ -238,6 +244,7 @@ export class UsuariosService {
         { num_empleado: { $regex: term, $options: 'i' } },
         { nombre: { $regex: term, $options: 'i' } },
         { correo: { $regex: term, $options: 'i' } },
+        { curp: { $regex: term, $options: 'i' } },
       ]);
     }
 
