@@ -39,7 +39,7 @@ export class ReportesController {
     required: false,
     type: String,
     description:
-      'Mes a consultar con formato YYYY-MM. Si no se envía, se usa ventana de 12 meses móviles.',
+      'Mes a consultar con formato YYYY-MM. Si se envía, chartData se desglosa por día del mes; si no se envía, se usa ventana de 12 meses móviles.',
     example: '2026-04',
   })
   @ApiResponse({

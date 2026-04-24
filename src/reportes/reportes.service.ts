@@ -41,12 +41,21 @@ type Reporte2Row = {
   total: number;
 };
 
-type DashboardChartRow = {
-  month: string;
+type DashboardChartRowBase = {
   inicial: number;
   modificacion: number;
   conclusion: number;
 };
+
+type DashboardChartMonthRow = DashboardChartRowBase & {
+  month: string;
+};
+
+type DashboardChartDayRow = DashboardChartRowBase & {
+  day: string;
+};
+
+type DashboardChartRow = DashboardChartMonthRow | DashboardChartDayRow;
 
 type DashboardStatusRow = {
   name: 'ABIERTA' | 'CONCLUIDA' | 'OMISO';
@@ -84,7 +93,7 @@ type DashboardResponse = {
   generatedAt: string;
 };
 
-type DashboardChartGranularity = 'month' | 'week';
+type DashboardChartGranularity = 'month' | 'day';
 
 type DashboardChartBucket = {
   key: string;
@@ -216,26 +225,13 @@ export class ReportesService {
     chartBuckets: DashboardChartBucket[],
   ): Promise<DashboardChartRow[]> {
     const bucketProjection =
-      chartGranularity === 'week'
+      chartGranularity === 'day'
         ? {
-            $concat: [
-              'S',
-              {
-                $toString: {
-                  $ceil: {
-                    $divide: [
-                      {
-                        $dayOfMonth: {
-                          date: '$createdAt',
-                          timezone: 'UTC',
-                        },
-                      },
-                      7,
-                    ],
-                  },
-                },
-              },
-            ],
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$createdAt',
+              timezone: 'UTC',
+            },
           }
         : {
             $dateToString: {
@@ -267,12 +263,21 @@ export class ReportesService {
 
     const chartMap = new Map<string, DashboardChartRow>();
     for (const chartBucket of chartBuckets) {
-      chartMap.set(chartBucket.key, {
-        month: chartBucket.label,
-        inicial: 0,
-        modificacion: 0,
-        conclusion: 0,
-      });
+      if (chartGranularity === 'day') {
+        chartMap.set(chartBucket.key, {
+          day: chartBucket.label,
+          inicial: 0,
+          modificacion: 0,
+          conclusion: 0,
+        });
+      } else {
+        chartMap.set(chartBucket.key, {
+          month: chartBucket.label,
+          inicial: 0,
+          modificacion: 0,
+          conclusion: 0,
+        });
+      }
     }
 
     for (const item of conteosPorTipo) {
@@ -698,21 +703,20 @@ export class ReportesService {
     const diasEnMes = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 
     const chartBuckets: DashboardChartBucket[] = [];
-    let weekIndex = 1;
 
-    for (let day = 1; day <= diasEnMes; day += 7) {
+    for (let day = 1; day <= diasEnMes; day += 1) {
+      const dayDate = new Date(Date.UTC(year, monthIndex, day));
+
       chartBuckets.push({
-        key: `S${weekIndex}`,
-        label: `Semana ${weekIndex}`,
+        key: this.toDayKeyUtc(dayDate),
+        label: String(day),
       });
-
-      weekIndex += 1;
     }
 
     return {
       fechaInicio,
       fechaFin,
-      chartGranularity: 'week',
+      chartGranularity: 'day',
       chartBuckets,
     };
   }
@@ -740,6 +744,13 @@ export class ReportesService {
     const year = date.getUTCFullYear();
     const month = String(date.getUTCMonth() + 1).padStart(2, '0');
     return `${year}-${month}`;
+  }
+
+  private toDayKeyUtc(date: Date): string {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   private normalizarToken(value: unknown): string {
