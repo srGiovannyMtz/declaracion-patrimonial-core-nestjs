@@ -54,7 +54,7 @@ export class AuthController {
     const tokenResp = await this.authService.generateResetToken(resetPasswordDto.correo)
     const { token } = tokenResp
     const urlServer = this.configService.get<string>('NEXT_URL_SERVER_WEB')
-    const link = `${urlServer}password/recuperar/${token}`
+    const link = `${urlServer}/password/recuperar/${token}`
     return await this.mailService.sendMailResetPassword(correo, link)
   }
 
