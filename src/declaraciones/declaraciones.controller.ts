@@ -245,6 +245,7 @@ export class DeclaracionesController {
       await this.documentosService.generateAcuseDeclaracionBuffer(
         declaracion,
         usuario.nombre,
+        usuario.num_empleado,
       );
     res.set({
       'Content-Type': 'application/pdf',
