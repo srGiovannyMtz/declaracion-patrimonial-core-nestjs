@@ -221,6 +221,7 @@ export class UsuariosService {
       nombre,
       correo,
       curp,
+      dependencia,
       grupo,
       roles,
       activo,
@@ -246,6 +247,28 @@ export class UsuariosService {
         { correo: { $regex: term, $options: 'i' } },
         { curp: { $regex: term, $options: 'i' } },
       ]);
+    }
+
+    if (dependencia) {
+      const escapedDep = this.escapeRegexPattern(dependencia);
+      const matchingDeps = await this.catalogoDependenciaModel
+        .find({
+          $or: [
+            { dependencia: { $regex: escapedDep, $options: 'i' } },
+            { clave: { $regex: escapedDep, $options: 'i' } },
+          ],
+        })
+        .select('_id')
+        .lean();
+
+      const depIds = matchingDeps.map((d) => d._id);
+
+      if (depIds.length > 0) {
+        if (!searchQuery.$or) {
+          searchQuery.$or = [];
+        }
+        searchQuery.$or.push({ dependencia: { $in: depIds } });
+      }
     }
 
     if (grupo) {
