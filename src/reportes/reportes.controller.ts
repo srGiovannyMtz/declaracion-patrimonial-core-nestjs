@@ -32,7 +32,7 @@ export class ReportesController {
 
   @Get('dashboard')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({ summary: 'Obtener estadísticas para dashboard' })
   @ApiQuery({
     name: 'month',
