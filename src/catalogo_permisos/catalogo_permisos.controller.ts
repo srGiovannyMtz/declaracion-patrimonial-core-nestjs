@@ -1,12 +1,28 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Put } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { CatalogoPermisosService } from './catalogo_permisos.service';
 import { CatalogoPermiso } from 'src/catalogo_roles/schemas/catalogo_roles.schema';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
+import { RolesGuard } from 'src/auth/guard/roles.guard';
+import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
 
 @Controller('catalogo-permisos')
 export class CatalogoPermisosController {
-  constructor(private readonly catalogoPermisosService: CatalogoPermisosService) { }
+  constructor(
+    private readonly catalogoPermisosService: CatalogoPermisosService,
+  ) {}
   @Get()
-  async findAll(){
+  async findAll() {
     return this.catalogoPermisosService.findAll();
   }
 
@@ -16,26 +32,33 @@ export class CatalogoPermisosController {
   }
 
   @Get('clave/:clave')
-  async findOneByClave(@Param('clave') clave: string){
+  async findOneByClave(@Param('clave') clave: string) {
     return this.catalogoPermisosService.findOneByClave(clave);
   }
 
   @Post()
-  async create(@Body() permiso: Partial<CatalogoPermiso>): Promise<CatalogoPermiso> {
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  async create(
+    @Body() permiso: Partial<CatalogoPermiso>,
+  ): Promise<CatalogoPermiso> {
     return this.catalogoPermisosService.create(permiso);
   }
 
   @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
   async update(
     @Param('id') id: string,
     @Body() permiso: Partial<CatalogoPermiso>,
-  ){
+  ) {
     return this.catalogoPermisosService.update(id, permiso);
   }
 
   @Delete(':id')
-  async delete(@Param('id') id: string){
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  async delete(@Param('id') id: string) {
     return this.catalogoPermisosService.delete(id);
   }
-
 }

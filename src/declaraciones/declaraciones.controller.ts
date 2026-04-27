@@ -67,6 +67,7 @@ export class DeclaracionesController {
   }
 
   @Post('/crear-declaracion')
+  @UseGuards(JwtAuthGuard)
   create(@Body() createDeclaracioneDto: CreateDeclaracioneDto) {
     return this.declaracionesService.generarNuevaDeclaracion(
       createDeclaracioneDto,
@@ -74,6 +75,7 @@ export class DeclaracionesController {
   }
 
   @Patch('/actualizar-declaracion')
+  @UseGuards(JwtAuthGuard)
   actualizarDeclaracion(@Body() updateDeclaracioneDto: UpdateDeclaracioneDto) {
     return this.declaracionesService.updateDeclaracion(updateDeclaracioneDto);
   }
@@ -170,13 +172,14 @@ export class DeclaracionesController {
     );
   }
 
-  @Post("transparencia")
+  @Post('transparencia')
   async transparencia(@Body() filtros: any) {
     const { page = 1, limit = 10, sortBy = 'finalizedAt', sortOrder = 'desc', ...rest } = filtros;
     return this.declaracionesService.filtrarDeclaracionesTransparencia(rest, page, limit, sortBy, sortOrder);
   }
 
   @Patch('finalizar')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Finalizar o cambiar estatus de una declaración' })
   @ApiResponse({
     status: 200,
@@ -331,22 +334,30 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-pdf')
-  @ApiOperation({ summary: 'Descargar PDF interno de la declaración patrimonial' })
+  @ApiOperation({
+    summary: 'Descargar PDF interno de la declaración patrimonial',
+  })
   @ApiParam({ name: 'declaracionId', description: 'ID de la declaración' })
   @ApiResponse({ status: 200, description: 'PDF generado exitosamente' })
-  @ApiResponse({ status: 404, description: 'Declaración o usuario no encontrados' })
+  @ApiResponse({
+    status: 404,
+    description: 'Declaración o usuario no encontrados',
+  })
   async descargarPdfInterno(
     @Param('declaracionId') declaracionId: string,
     @Res() res: Response,
   ) {
-    const declaracion = await this.declaracionesService.findById(declaracionId) as DeclaracionDocumento;
+    const declaracion = (await this.declaracionesService.findById(
+      declaracionId,
+    )) as DeclaracionDocumento;
     if (!declaracion) {
       throw new NotFoundException('Declaración no encontrada');
     }
 
-    const usuarioId = typeof declaracion.usuario === 'string'
-      ? declaracion.usuario
-      : declaracion.usuario?.toString();
+    const usuarioId =
+      typeof declaracion.usuario === 'string'
+        ? declaracion.usuario
+        : declaracion.usuario?.toString();
 
     if (!usuarioId) {
       throw new NotFoundException('Usuario no asociado a la declaración');
@@ -357,7 +368,10 @@ export class DeclaracionesController {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    const declaracionObj = typeof declaracion.toObject === 'function' ? declaracion.toObject() : declaracion;
+    const declaracionObj =
+      typeof declaracion.toObject === 'function'
+        ? declaracion.toObject()
+        : declaracion;
 
     const data: DeclarationPdfData = {
       declaracion: declaracionObj,
@@ -370,7 +384,10 @@ export class DeclaracionesController {
       metadata: declaracionObj.metadata,
     };
 
-    const pdfBuffer = await this.documentosService.generateDeclaracionPdfBuffer(data, false);
+    const pdfBuffer = await this.documentosService.generateDeclaracionPdfBuffer(
+      data,
+      false,
+    );
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -412,22 +429,33 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-pdf-transparencia')
-  @ApiOperation({ summary: 'Descargar PDF de transparencia de la declaración patrimonial' })
+  @ApiOperation({
+    summary: 'Descargar PDF de transparencia de la declaración patrimonial',
+  })
   @ApiParam({ name: 'declaracionId', description: 'ID de la declaración' })
-  @ApiResponse({ status: 200, description: 'PDF de transparencia generado exitosamente' })
-  @ApiResponse({ status: 404, description: 'Declaración o usuario no encontrados' })
+  @ApiResponse({
+    status: 200,
+    description: 'PDF de transparencia generado exitosamente',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Declaración o usuario no encontrados',
+  })
   async descargarPdfTransparencia(
     @Param('declaracionId') declaracionId: string,
     @Res() res: Response,
   ) {
-    const declaracion = await this.declaracionesService.findById(declaracionId) as DeclaracionDocumento;
+    const declaracion = (await this.declaracionesService.findById(
+      declaracionId,
+    )) as DeclaracionDocumento;
     if (!declaracion) {
       throw new NotFoundException('Declaración no encontrada');
     }
 
-    const usuarioId = typeof declaracion.usuario === 'string'
-      ? declaracion.usuario
-      : declaracion.usuario?.toString();
+    const usuarioId =
+      typeof declaracion.usuario === 'string'
+        ? declaracion.usuario
+        : declaracion.usuario?.toString();
 
     if (!usuarioId) {
       throw new NotFoundException('Usuario no asociado a la declaración');
@@ -438,7 +466,10 @@ export class DeclaracionesController {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    const declaracionObj = typeof declaracion.toObject === 'function' ? declaracion.toObject() : declaracion;
+    const declaracionObj =
+      typeof declaracion.toObject === 'function'
+        ? declaracion.toObject()
+        : declaracion;
 
     const data: DeclarationPdfData = {
       declaracion: declaracionObj,
@@ -451,7 +482,10 @@ export class DeclaracionesController {
       metadata: declaracionObj.metadata,
     };
 
-    const pdfBuffer = await this.documentosService.generateDeclaracionPdfBuffer(data, true);
+    const pdfBuffer = await this.documentosService.generateDeclaracionPdfBuffer(
+      data,
+      true,
+    );
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -459,5 +493,4 @@ export class DeclaracionesController {
     });
     res.send(pdfBuffer);
   }
-
 }
