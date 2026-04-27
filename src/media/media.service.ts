@@ -16,6 +16,8 @@ import {
   MEDIA_ASSOCIATED_MODELS,
   MEDIA_ASSOCIATED_MODEL_VALUES,
   MediaAssociatedModel,
+  isAssociatedModelHojaDeclaracion,
+  isAssociatedModelHojaPercepcion,
   toCanonicalAssociatedModel,
 } from './constants/media-associated-model.constants';
 
@@ -47,6 +49,14 @@ export class MediaService {
         createMediaDto.associatedId,
       );
 
+      if (associatedId) {
+        if (isAssociatedModelHojaPercepcion(associatedModel)) {
+          await this.deleteActiveIngresoMediaForSlot(associatedId, 'percepcion');
+        } else if (isAssociatedModelHojaDeclaracion(associatedModel)) {
+          await this.deleteActiveIngresoMediaForSlot(associatedId, 'declaracion');
+        }
+      }
+
       const { filename, path } = await this.storageService.saveFile(
         file.buffer,
         file.originalname,
@@ -77,6 +87,40 @@ export class MediaService {
     }
   }
 
+  /**
+   * Elimina archivos activos del mismo tipo (hoja percepción / hoja declaración)
+   * para la declaración, antes de subir uno nuevo (evita duplicados).
+   */
+  private async deleteActiveIngresoMediaForSlot(
+    declaracionId: string,
+    slot: 'percepcion' | 'declaracion',
+  ): Promise<void> {
+    const candidatos = await this.mediaModel
+      .find({
+        associatedId: declaracionId,
+        associatedModel: { $in: INGRESOS_ASSOCIATED_MODELS },
+        status: 'active',
+      })
+      .exec();
+
+    for (const doc of candidatos) {
+      const modelo = String(doc.associatedModel);
+      const coincide =
+        slot === 'percepcion'
+          ? isAssociatedModelHojaPercepcion(modelo)
+          : isAssociatedModelHojaDeclaracion(modelo);
+      if (!coincide) {
+        continue;
+      }
+      const mediaId = String(doc._id);
+      try {
+        await this.deleteMedia(mediaId);
+      } catch {
+        await this.mediaModel.findByIdAndUpdate(mediaId, { status: 'deleted' });
+      }
+    }
+  }
+
   async getIngresoMediaByDeclaracionId(
     declaracionId: string,
   ): Promise<IngresosMediaByDeclaracion> {
@@ -97,14 +141,12 @@ export class MediaService {
 
     return {
       hojaPercepcion:
-        mediaList.find(
-          (media) =>
-            media.associatedModel === MEDIA_ASSOCIATED_MODELS.HOJA_PERCEPCION,
+        mediaList.find((media) =>
+          isAssociatedModelHojaPercepcion(media.associatedModel),
         ) ?? null,
       hojaDeclaracion:
-        mediaList.find(
-          (media) =>
-            media.associatedModel === MEDIA_ASSOCIATED_MODELS.HOJA_DECLARACION,
+        mediaList.find((media) =>
+          isAssociatedModelHojaDeclaracion(media.associatedModel),
         ) ?? null,
     };
   }

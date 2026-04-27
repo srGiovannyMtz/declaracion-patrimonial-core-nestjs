@@ -126,6 +126,56 @@ export class DeclaracionesController {
     return new DocumentosIngresosResponseDto(media, baseUrl);
   }
 
+  @Get(':declaracionId/descargar-hoja-percepcion')
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
+    param: 'declaracionId',
+  })
+  @ApiOperation({
+    summary: 'Descargar la hoja de percepción asociada a la declaración',
+  })
+  @ApiParam({
+    name: 'declaracionId',
+    description: 'ID de la declaración',
+    example: '64f1a2b3c7d8e9f0a1b2c3d4',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Archivo descargado',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Declaración sin hoja de percepción o archivo no encontrado',
+  })
+  async descargarHojaPercepcion(
+    @Param('declaracionId') declaracionId: string,
+    @Res() res: Response,
+  ) {
+    const ingresosMedia =
+      await this.mediaService.getIngresoMediaByDeclaracionId(declaracionId);
+
+    if (!ingresosMedia.hojaPercepcion) {
+      throw new NotFoundException(
+        'No hay hoja de percepción registrada para esta declaración',
+      );
+    }
+
+    const mediaId = ingresosMedia.hojaPercepcion._id?.toString();
+    if (!mediaId) {
+      throw new NotFoundException('Archivo no encontrado');
+    }
+
+    const { buffer, media } = await this.mediaService.getFile(mediaId);
+
+    res.set({
+      'Content-Type': media.mimeType,
+      'Content-Disposition': `attachment; filename="${media.originalName}"`,
+      'Content-Length': String(media.size),
+    });
+    res.send(buffer);
+  }
+
   @Get('usuario/:num_empleado/paginado')
   @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
