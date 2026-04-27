@@ -1,49 +1,31 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
 import * as ExcelJS from 'exceljs';
+import { Model } from 'mongoose';
 import { DeclaracionDocumento } from 'src/declaraciones/schemas/declaracion.schema';
+import { DashboardService } from './dashboard/dashboard.service';
 import { GenerarReporteExcelDto } from './dto/generar-reporte-excel.dto';
 import { TipoReporteExcelEnum } from './enums/tipo-reporte.enum';
-
-type UsuarioReporte = {
-  _id?: unknown;
-  num_empleado?: string;
-  nombre?: string;
-  dependencia?: string;
-  nombramiento?: string;
-};
-
-type DeclaracionReporte = {
-  _id: unknown;
-  metadata?: {
-    tipo?: string;
-  };
-  usuario?: UsuarioReporte | null;
-};
-
-type Reporte1Row = {
-  numeroEmpleado: string;
-  nombreCompleto: string;
-  tipoDeclaracion: string;
-  folioInicial: string;
-};
-
-type Reporte2Row = {
-  numeroEmpleado: string;
-  nombreCompleto: string;
-  dependencia: string;
-  nombramiento: string;
-  tipoDeclaracion: string;
-  total: number;
-};
+import type { DashboardResponse } from './types/dashboard.types';
+import type {
+  DeclaracionReporte,
+  Reporte1Row,
+  Reporte2Row,
+} from './types/excel.types';
 
 @Injectable()
 export class ReportesService {
   constructor(
     @InjectModel('declaraciones')
     private readonly declaracionModel: Model<DeclaracionDocumento>,
+    private readonly dashboardService: DashboardService,
   ) {}
+
+  async obtenerDashboardEstadisticas(
+    month?: string,
+  ): Promise<DashboardResponse> {
+    return this.dashboardService.obtenerDashboardEstadisticas(month);
+  }
 
   async generarReporteExcel(
     dto: GenerarReporteExcelDto,
@@ -261,7 +243,7 @@ export class ReportesService {
       }
 
       column.eachCell({ includeEmpty: true }, (cell) => {
-        const cellValue = cell.value ? String(cell.value) : '';
+        const cellValue = this.toSafeString(cell.value, '');
         maxLength = Math.max(maxLength, cellValue.length + 2);
       });
 
@@ -288,12 +270,43 @@ export class ReportesService {
     return `${prefijo}_${inicio}_${fin}.xlsx`;
   }
 
+  private stringifySeguro(value: unknown): string {
+    if (value === null || value === undefined) {
+      return '';
+    }
+
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return '';
+    }
+  }
+
   private toSafeString(value: unknown, fallback = 'N/A'): string {
     if (value === null || value === undefined) {
       return fallback;
     }
 
-    const parsed = String(value).trim();
+    if (typeof value === 'string') {
+      const parsed = value.trim();
+      return parsed.length > 0 ? parsed : fallback;
+    }
+
+    if (
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
+    ) {
+      const parsed = `${value}`.trim();
+      return parsed.length > 0 ? parsed : fallback;
+    }
+
+    if (value instanceof Date) {
+      const parsed = value.toISOString().trim();
+      return parsed.length > 0 ? parsed : fallback;
+    }
+
+    const parsed = this.stringifySeguro(value).trim();
     return parsed.length > 0 ? parsed : fallback;
   }
 }

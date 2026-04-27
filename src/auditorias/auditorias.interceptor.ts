@@ -14,7 +14,6 @@ export class AuditoriaInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
-
     const start = Date.now();
     const ip = this.getClientIp(request);
     const userAgent = request.get('user-agent') || '';

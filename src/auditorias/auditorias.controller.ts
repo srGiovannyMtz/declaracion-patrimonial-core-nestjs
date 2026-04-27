@@ -1,5 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { AuditoriasService } from './auditorias.service';
+import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
 import { 
   ApiTags, 
   ApiOperation, 
@@ -11,6 +12,7 @@ import {
 
 @ApiTags('Auditorías')
 @ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('auditorias')
 export class AuditoriasController {
   constructor(private readonly auditService: AuditoriasService) { }
