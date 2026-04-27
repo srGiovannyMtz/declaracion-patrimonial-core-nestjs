@@ -7,8 +7,12 @@ import {
   IsInt,
   Min,
   IsEnum,
+  IsIn,
 } from 'class-validator';
 import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
+
+const SORTABLE_FIELDS = ['num_empleado', 'nombre', 'correo', 'grupo', 'createdAt'] as const;
+export type SortableField = (typeof SORTABLE_FIELDS)[number];
 
 export class BuscarUsuariosDto {
   @IsString()
@@ -22,6 +26,10 @@ export class BuscarUsuariosDto {
   @IsString()
   @IsOptional()
   correo?: string;
+
+  @IsString()
+  @IsOptional()
+  curp?: string;
 
   @IsString()
   @IsOptional()
@@ -65,4 +73,14 @@ export class BuscarUsuariosDto {
   @Min(1)
   @IsOptional()
   limit?: number;
+
+  @IsString()
+  @IsIn(SORTABLE_FIELDS)
+  @IsOptional()
+  sortBy?: SortableField;
+
+  @IsString()
+  @IsIn(['asc', 'desc'])
+  @IsOptional()
+  sortOrder?: 'asc' | 'desc';
 }

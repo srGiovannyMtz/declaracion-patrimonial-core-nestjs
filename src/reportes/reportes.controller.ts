@@ -56,7 +56,7 @@ export class ReportesController {
 
   @Post('excel')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   @ApiOperation({ summary: 'Generar y descargar reporte en formato Excel' })
   @ApiBody({ type: GenerarReporteExcelDto })
   @ApiResponse({ status: 200, description: 'Archivo Excel generado' })

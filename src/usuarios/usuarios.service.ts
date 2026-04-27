@@ -4,7 +4,7 @@ import {
   ConflictException,
   BadRequestException,
   InternalServerErrorException,
-  UnauthorizedException
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
@@ -21,36 +21,51 @@ import { GenerarPasswordDto } from './dto/generar-password';
 import generateRandomPassword from 'src/_utils/tools/generateRandomPassword';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
 import { CatalogoDependencia } from 'src/catalogo_dependencias/entities/catalogo_dependencia.entity';
+import {
+  HistorialItem,
+  UsuarioHistorial,
+  UsuarioHistorialDocument,
+} from './schemas/usuarioHistorico.schema';
 
 @Injectable()
 export class UsuariosService {
   constructor(
-    @InjectModel(Usuario.name) private readonly usuarioModel: Model<UsuarioDocumento>,
+    @InjectModel(Usuario.name)
+    private readonly usuarioModel: Model<UsuarioDocumento>,
+    @InjectModel(UsuarioHistorial.name)
+    private readonly usuarioHistorialModel: Model<UsuarioHistorial>,
     @InjectModel(CatalogoDependencia.name)
     private readonly catalogoDependenciaModel: Model<CatalogoDependencia>,
     //@Inject(forwardRef(() => DocumentosService))
     private readonly documentosService: DocumentosService,
-  ) { }
+  ) {}
 
   async create(data: CrearUsuarioDTO) {
     const existeNumEmpleado = await this.usuarioModel.findOne({
-      num_empleado: data.num_empleado
+      num_empleado: data.num_empleado,
     });
     if (existeNumEmpleado) {
       throw new ConflictException('El número de empleado ya está registrado');
     }
     const existeCorreo = await this.usuarioModel.findOne({
-      correo: data.correo
+      correo: data.correo,
     });
     if (existeCorreo) {
       throw new ConflictException('El correo electrónico ya está registrado');
+    }
+
+    const existeCurp = await this.usuarioModel.findOne({ curp: data.curp });
+    if (existeCurp) {
+      throw new ConflictException('La CURP ya está registrada');
     }
 
     const plainPassword = randomBytes(9).toString('base64');
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(plainPassword, salt);
     if (!Types.ObjectId.isValid(data.dependencia)) {
-      throw new BadRequestException('La dependencia debe ser un ObjectId válido');
+      throw new BadRequestException(
+        'La dependencia debe ser un ObjectId válido',
+      );
     }
     const dependenciaExiste = await this.catalogoDependenciaModel.exists({
       _id: new Types.ObjectId(data.dependencia),
@@ -73,16 +88,17 @@ export class UsuariosService {
 
     return {
       ...userWithoutPassword,
-      passwordGenerada: plainPassword
+      passwordGenerada: plainPassword,
     };
   }
 
-  async findById(id: string | Types.ObjectId ): Promise<UsuarioDocumento> {
+  async findById(id: string | Types.ObjectId): Promise<UsuarioDocumento> {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('ID de usuario no válido');
     }
 
-    const usuario = await this.usuarioModel.findById(id)
+    const usuario = await this.usuarioModel
+      .findById(id)
       .select('+roles +permisos')
       .populate({
         path: 'dependencia',
@@ -101,7 +117,8 @@ export class UsuariosService {
   }
 
   async findOneByNumEmpleado(num_empleado: string): Promise<UsuarioDocumento> {
-    const usuario = await this.usuarioModel.findOne({ num_empleado })
+    const usuario = await this.usuarioModel
+      .findOne({ num_empleado })
       .select('+roles +permisos')
       .populate({
         path: 'dependencia',
@@ -119,7 +136,8 @@ export class UsuariosService {
   }
 
   async findByCorreo(correo: string): Promise<UsuarioDocumento> {
-    const usuario = await this.usuarioModel.findOne({ correo })
+    const usuario = await this.usuarioModel
+      .findOne({ correo })
       .select('+password +roles +permisos')
       .populate({
         path: 'dependencia',
@@ -138,7 +156,8 @@ export class UsuariosService {
   }
 
   async findByCurp(curp: string): Promise<UsuarioDocumento> {
-    const usuario = await this.usuarioModel.findOne({ curp })
+    const usuario = await this.usuarioModel
+      .findOne({ curp })
       .select('+roles +permisos')
       .populate({
         path: 'dependencia',
@@ -158,14 +177,18 @@ export class UsuariosService {
 
   async findAll(
     page = 1,
-    limit = 10
+    limit = 10,
+    sortBy = 'createdAt',
+    sortOrder: 'asc' | 'desc' = 'desc',
   ): Promise<PaginationResult<UsuarioDocumento>> {
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
 
     const [data, total] = await Promise.all([
-      this.usuarioModel.find()
+      this.usuarioModel
+        .find()
         .select('-password')
-        .sort({ createdAt: -1 })
+        .sort({ [sortBy]: sortDirection })
         .skip(skip)
         .limit(limit)
         .populate({
@@ -176,7 +199,7 @@ export class UsuariosService {
         .populate('roles', 'clave descripcion')
         .populate('permisos', 'clave descripcion')
         .exec(),
-      this.usuarioModel.countDocuments().exec()
+      this.usuarioModel.countDocuments().exec(),
     ]);
 
     const totalPages = Math.ceil(total / limit);
@@ -186,7 +209,7 @@ export class UsuariosService {
       total,
       page,
       limit,
-      totalPages
+      totalPages,
     };
   }
 
@@ -197,16 +220,20 @@ export class UsuariosService {
       num_empleado,
       nombre,
       correo,
+      curp,
       grupo,
       roles,
       activo,
       page = 1,
       limit = 10,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
     } = query;
 
     const skip = (page - 1) * limit;
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
     const searchQuery: any = {};
-    const globalTerms = [num_empleado, nombre, correo]
+    const globalTerms = [num_empleado, nombre, correo, curp]
       .filter((value): value is string => Boolean(value))
       .map((value) => this.escapeRegexPattern(value));
 
@@ -217,6 +244,7 @@ export class UsuariosService {
         { num_empleado: { $regex: term, $options: 'i' } },
         { nombre: { $regex: term, $options: 'i' } },
         { correo: { $regex: term, $options: 'i' } },
+        { curp: { $regex: term, $options: 'i' } },
       ]);
     }
 
@@ -233,9 +261,10 @@ export class UsuariosService {
     }
 
     const [data, total] = await Promise.all([
-      this.usuarioModel.find(searchQuery)
+      this.usuarioModel
+        .find(searchQuery)
         .select('-password')
-        .sort({ createdAt: -1 })
+        .sort({ [sortBy]: sortDirection })
         .skip(skip)
         .limit(limit)
         .populate({
@@ -246,7 +275,7 @@ export class UsuariosService {
         .populate('roles', 'clave descripcion')
         .populate('permisos', 'clave descripcion')
         .exec(),
-      this.usuarioModel.countDocuments(searchQuery).exec()
+      this.usuarioModel.countDocuments(searchQuery).exec(),
     ]);
 
     const totalPages = Math.ceil(total / limit);
@@ -256,18 +285,21 @@ export class UsuariosService {
       total,
       page,
       limit,
-      totalPages
+      totalPages,
     };
   }
 
   async findByName(nombre: string | RegExp) {
     return this.usuarioModel.find({
-      nombre: { $regex: nombre }
+      nombre: { $regex: nombre },
     });
   }
 
   async findByDependencia(dependencia: string | RegExp) {
-    if (typeof dependencia === 'string' && Types.ObjectId.isValid(dependencia)) {
+    if (
+      typeof dependencia === 'string' &&
+      Types.ObjectId.isValid(dependencia)
+    ) {
       return this.usuarioModel
         .find({ dependencia: new Types.ObjectId(dependencia) })
         .populate({
@@ -291,8 +323,11 @@ export class UsuariosService {
     return this.usuarioModel.find({ grupo });
   }
 
-
-  async update(id: string, updateData: UpdateUsuarioDto): Promise<UsuarioDocumento> {
+  async update(
+    id: string,
+    updateData: UpdateUsuarioDto,
+    userAuth: any, // 🔥 NUEVO
+  ): Promise<UsuarioDocumento> {
     try {
       if (!Types.ObjectId.isValid(id)) {
         throw new BadRequestException('ID de usuario no válido');
@@ -303,55 +338,131 @@ export class UsuariosService {
         throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
       }
 
-      if (updateData.num_empleado && updateData.num_empleado !== usuarioExistente.num_empleado) {
+      // 🔥 VALIDACIONES (igual que ya tenías)
+      if (
+        updateData.num_empleado &&
+        updateData.num_empleado !== usuarioExistente.num_empleado
+      ) {
         const existeNumEmpleado = await this.usuarioModel.findOne({
           num_empleado: updateData.num_empleado,
-          _id: { $ne: id }
+          _id: { $ne: id },
         });
         if (existeNumEmpleado) {
-          throw new ConflictException('El número de empleado ya está registrado');
+          throw new ConflictException(
+            'El número de empleado ya está registrado',
+          );
         }
       }
 
       if (updateData.correo && updateData.correo !== usuarioExistente.correo) {
         const existeCorreo = await this.usuarioModel.findOne({
           correo: updateData.correo,
-          _id: { $ne: id }
+          _id: { $ne: id },
         });
         if (existeCorreo) {
-          throw new ConflictException('El correo electrónico ya está registrado');
+          throw new ConflictException(
+            'El correo electrónico ya está registrado',
+          );
         }
       }
 
       if (updateData.dependencia) {
         if (!Types.ObjectId.isValid(updateData.dependencia)) {
-          throw new BadRequestException('La dependencia debe ser un ObjectId válido');
+          throw new BadRequestException(
+            'La dependencia debe ser un ObjectId válido',
+          );
         }
+
         const dependenciaExiste = await this.catalogoDependenciaModel.exists({
           _id: new Types.ObjectId(updateData.dependencia),
           activo: true,
         });
+
         if (!dependenciaExiste) {
-          throw new BadRequestException('La dependencia no existe o está inactiva');
+          throw new BadRequestException(
+            'La dependencia no existe o está inactiva',
+          );
         }
       }
 
-      const datosActualizacion = {
-        ...updateData,
-        dependencia: updateData.dependencia
-          ? new Types.ObjectId(updateData.dependencia)
-          : undefined,
-        updatedAt: new Date()
-      };
+      // 🔥 DETECTAR CAMBIOS IMPORTANTES
+      const cambioDependencia =
+        updateData.dependencia &&
+        updateData.dependencia !== usuarioExistente.dependencia?.toString();
 
-      const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
-        id,
-        datosActualizacion,
-        {
-          new: true,
-          runValidators: true
+      const cambioNombramiento =
+        updateData.nombramiento &&
+        updateData.nombramiento !== usuarioExistente.nombramiento;
+
+      const cambioGrupo =
+        updateData.grupo && updateData.grupo !== usuarioExistente.grupo;
+
+      // 🧾 GUARDAR HISTÓRICO
+      if (cambioDependencia || cambioNombramiento || cambioGrupo) {
+        let dependenciaAntesDesc = "";
+        let dependenciaDespuesDesc = "";
+
+        if (cambioDependencia) {
+          const [depAntes, depDespues] = await Promise.all([
+            this.catalogoDependenciaModel
+              .findById(usuarioExistente.dependencia)
+              .lean<DependenciaLean>(),
+            this.catalogoDependenciaModel
+              .findById(updateData.dependencia)
+              .lean<DependenciaLean>(),
+          ]);
+
+          dependenciaAntesDesc = depAntes?.dependencia || "";
+          dependenciaDespuesDesc = depDespues?.dependencia || "";
         }
-      )
+
+        await this.usuarioHistorialModel.create({
+          usuario_id: usuarioExistente._id,
+          dependencia: usuarioExistente.dependencia,
+          nombramiento: usuarioExistente.nombramiento,
+          grupo: usuarioExistente.grupo,
+          usuario_modifico: new Types.ObjectId(userAuth.id), // 👈 clave
+          tipo: 'ACTUALIZACION',
+          cambios: {
+            dependencia: cambioDependencia
+              ? {
+                  antes: dependenciaAntesDesc,
+                  despues: dependenciaDespuesDesc,
+                }
+              : undefined,
+            nombramiento: cambioNombramiento
+              ? {
+                  antes: usuarioExistente.nombramiento,
+                  despues: updateData.nombramiento,
+                }
+              : undefined,
+
+            grupo: cambioGrupo
+              ? {
+                  antes: usuarioExistente.grupo,
+                  despues: updateData.grupo,
+                }
+              : undefined,
+          },
+        });
+      }
+
+      // 🔄 UPDATE NORMAL
+      const usuarioActualizado = await this.usuarioModel
+        .findByIdAndUpdate(
+          id,
+          {
+            ...updateData,
+            dependencia: updateData.dependencia
+              ? new Types.ObjectId(updateData.dependencia)
+              : undefined,
+            updatedAt: new Date(),
+          },
+          {
+            new: true,
+            runValidators: true,
+          },
+        )
         .select('+roles +permisos')
         .populate({
           path: 'dependencia',
@@ -360,41 +471,69 @@ export class UsuariosService {
         })
         .populate('roles', 'clave descripcion')
         .populate('permisos', 'clave descripcion')
-        .lean()
         .exec();
 
       if (!usuarioActualizado) {
-        throw new NotFoundException(`No se pudo actualizar el usuario con ID ${id}`);
+        throw new NotFoundException(
+          `No se pudo actualizar el usuario con ID ${id}`,
+        );
       }
-      const cambiosNoAplicados = Object.keys(updateData).filter(
-        key => JSON.stringify(usuarioActualizado[key]) !== JSON.stringify(updateData[key])
-      );
-      if (cambiosNoAplicados.length > 0) {
-        console.warn(`Advertencia: Los siguientes campos no se actualizaron: ${cambiosNoAplicados.join(', ')}`);
-      }
+
       return usuarioActualizado;
     } catch (error) {
       console.error('Error en servicio update:', error);
+
       if (error instanceof mongoose.Error.ValidationError) {
         throw new BadRequestException(`Error de validación: ${error.message}`);
       }
+
       if (error.code === 11000) {
         throw new ConflictException('Error de duplicado: ' + error.message);
       }
+
       throw new InternalServerErrorException('Error al actualizar el usuario');
     }
   }
 
-  async cambiarEstado(id: string, estadoDto: CambiarEstadoDto): Promise<UsuarioDocumento> {
+  async getHistorialByUsuario(usuarioId: string) {
+    const historial = await this.usuarioHistorialModel
+      .find({ usuario_id: new Types.ObjectId(usuarioId) })
+      .sort({ createdAt: -1 })
+      .populate('usuario_modifico', 'nombre num_empleado')
+      .populate('usuario_id', 'nombre num_empleado')
+      .populate('dependencia', 'descripcion')
+      .lean<HistorialItem[]>();
+
+    return historial.map((item) => ({
+      fecha: item.createdAt,
+      usuario_modifico: {
+        nombre: item.usuario_modifico?.nombre,
+        num_empleado: item.usuario_modifico?.num_empleado,
+      },
+      usuario: {
+        nombre: item.usuario_id?.nombre,
+        num_empleado: item.usuario_id?.num_empleado,
+      },
+
+      tipo: item.tipo,
+      cambios: item.cambios,
+    }));
+  }
+
+  async cambiarEstado(
+    id: string,
+    estadoDto: CambiarEstadoDto,
+  ): Promise<UsuarioDocumento> {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('ID de usuario no válido');
     }
 
-    const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
-      id,
-      { activo: estadoDto.activo, updatedAt: new Date() },
-      { new: true }
-    )
+    const usuarioActualizado = await this.usuarioModel
+      .findByIdAndUpdate(
+        id,
+        { activo: estadoDto.activo, updatedAt: new Date() },
+        { new: true },
+      )
       .select('+roles +permisos')
       .populate({
         path: 'dependencia',
@@ -417,11 +556,13 @@ export class UsuariosService {
       throw new BadRequestException('ID de usuario no válido');
     }
 
-    const usuario = await this.usuarioModel.findByIdAndUpdate(
-      id,
-      { activo: false, deletedAt: new Date() },
-      { new: true }
-    ).exec();
+    const usuario = await this.usuarioModel
+      .findByIdAndUpdate(
+        id,
+        { activo: false, deletedAt: new Date() },
+        { new: true },
+      )
+      .exec();
 
     if (!usuario) {
       throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
@@ -439,11 +580,13 @@ export class UsuariosService {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(plainPassword, salt);
 
-    const usuario = await this.usuarioModel.findByIdAndUpdate(
-      id,
-      { password: hashedPassword, updatedAt: new Date() },
-      { new: true }
-    ).exec();
+    const usuario = await this.usuarioModel
+      .findByIdAndUpdate(
+        id,
+        { password: hashedPassword, updatedAt: new Date() },
+        { new: true },
+      )
+      .exec();
 
     if (!usuario) {
       throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
@@ -452,26 +595,33 @@ export class UsuariosService {
     return { passwordGenerada: plainPassword };
   }
 
-  async generarNuevoPassword(usuario_id: string, generarPasswordDto: GenerarPasswordDto) {
+  async generarNuevoPassword(
+    usuario_id: string,
+    generarPasswordDto: GenerarPasswordDto,
+  ) {
     try {
       const { password, generarResponsiva = true } = generarPasswordDto;
       const nuevoPassword = password ? password : generateRandomPassword();
-      const usuarioActualizado = await this.actualizarPassword(usuario_id, nuevoPassword);
+      const usuarioActualizado = await this.actualizarPassword(
+        usuario_id,
+        nuevoPassword,
+      );
       let downloadToken: string | undefined;
       if (generarResponsiva) {
-        const responsivaBuffer = await this.documentosService.generateResponsivaBuffer(
-          usuarioActualizado,
-          nuevoPassword
-        );
+        const responsivaBuffer =
+          await this.documentosService.generateResponsivaBuffer(
+            usuarioActualizado,
+            nuevoPassword,
+          );
         downloadToken = await this.documentosService.saveTemporaryResponsiva(
           usuario_id,
-          responsivaBuffer
+          responsivaBuffer,
         );
       }
       return {
         usuario: usuarioActualizado._id,
         password: nuevoPassword,
-        downloadToken
+        downloadToken,
       };
     } catch (error) {
       throw new InternalServerErrorException('Error al generar password');
@@ -498,7 +648,9 @@ export class UsuariosService {
   }
 
   async validarPassword(usuario_id: string, password: string) {
-    const usuario = await this.usuarioModel.findById(usuario_id).select('+password');
+    const usuario = await this.usuarioModel
+      .findById(usuario_id)
+      .select('+password');
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado');
     }
@@ -516,7 +668,7 @@ export class UsuariosService {
     const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
       usuario_id,
       { password: hashedPassword },
-      { new: true }
+      { new: true },
     );
     if (!usuarioActualizado) {
       throw new NotFoundException('Usuario no encontrado');
@@ -529,7 +681,7 @@ export class UsuariosService {
     const usuarioActualizado = await this.usuarioModel.findOneAndUpdate(
       { correo },
       { password: hashedPassword },
-      { new: true }
+      { new: true },
     );
     if (!usuarioActualizado) {
       throw new NotFoundException('Usuario no encontrado');
@@ -540,6 +692,4 @@ export class UsuariosService {
   private escapeRegexPattern(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
-
- 
 }

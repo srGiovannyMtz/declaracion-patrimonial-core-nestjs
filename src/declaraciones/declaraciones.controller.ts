@@ -10,6 +10,7 @@ import {
   Res,
   Req,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { DeclaracionesService } from './declaraciones.service';
 import { CreateDeclaracioneDto } from './dto/create-declaracione.dto';
@@ -35,6 +36,8 @@ import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
 import { MediaService } from 'src/media/media.service';
 import { DocumentosIngresosResponseDto } from './dto/documentos-ingresos-response.dto';
 import { DeclarationPdfData } from './pdf/declaration-pdf.generator';
+import { DarDeBajaDeclaracionDto } from './dto/dar-de-baja-declaracion.dto';
+import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -133,11 +136,15 @@ export class DeclaracionesController {
     @Param('num_empleado') num_empleado: string,
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
+    @Query('sortBy') sortBy: string = 'createdAt',
+    @Query('sortOrder') sortOrder: 'asc' | 'desc' = 'desc',
   ) {
     return this.declaracionesService.findAllByNumEmpleadoPaginated(
       num_empleado,
       page,
       limit,
+      sortBy,
+      sortOrder,
     );
   }
 
@@ -153,22 +160,20 @@ export class DeclaracionesController {
 
   @Post('filtrar')
   async filtrar(@Body() filtros: FilterDeclaracionesDto) {
-    const { page = 1, limit = 10, ...rest } = filtros;
+    const { page = 1, limit = 10, sortBy = 'createdAt', sortOrder = 'desc', ...rest } = filtros;
     return this.declaracionesService.filtrarDeclaracionesAvanzado(
       rest,
       page,
       limit,
+      sortBy,
+      sortOrder,
     );
   }
 
   @Post('transparencia')
   async transparencia(@Body() filtros: any) {
-    const { page = 1, limit = 10, ...rest } = filtros;
-    return this.declaracionesService.filtrarDeclaracionesTransparencia(
-      rest,
-      page,
-      limit,
-    );
+    const { page = 1, limit = 10, sortBy = 'finalizedAt', sortOrder = 'desc', ...rest } = filtros;
+    return this.declaracionesService.filtrarDeclaracionesTransparencia(rest, page, limit, sortBy, sortOrder);
   }
 
   @Patch('finalizar')
@@ -332,6 +337,38 @@ export class DeclaracionesController {
       'Content-Disposition': `attachment; filename="declaracion-patrimonial-${declaracionId}.pdf"`,
     });
     res.send(pdfBuffer);
+  }
+
+  @Patch(':id/dar-de-baja')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.SUPER_ADMINISTRADOR)
+  @ApiOperation({ summary: 'Dar de baja (soft delete) una declaración concluida' })
+  @ApiParam({ name: 'id', description: 'ID de la declaración' })
+  @ApiResponse({ status: 200, description: 'Declaración dada de baja exitosamente' })
+  @ApiResponse({ status: 400, description: 'La declaración no está en estatus CONCLUIDA' })
+  @ApiResponse({ status: 403, description: 'Solo el SUPER_ADMINISTRADOR puede realizar esta acción' })
+  @ApiResponse({ status: 404, description: 'Declaración no encontrada' })
+  async darDeBajaDeclaracion(
+    @Param('id') id: string,
+    @Body() dto: DarDeBajaDeclaracionDto,
+    @Req() req: Request & { user?: { id: string } },
+  ) {
+    const adminId = (req as any).user?.id;
+    if (!adminId) {
+      throw new ForbiddenException('No se pudo identificar al usuario autenticado');
+    }
+
+    const resultado = await this.declaracionesService.darDeBajaDeclaracion(
+      id,
+      dto.motivo,
+      adminId,
+    );
+
+    return {
+      success: true,
+      message: 'Declaración dada de baja exitosamente',
+      data: resultado,
+    };
   }
 
   @Get(':declaracionId/descargar-pdf-transparencia')
