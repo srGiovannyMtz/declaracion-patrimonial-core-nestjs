@@ -399,6 +399,23 @@ export class UsuariosService {
 
       // 🧾 GUARDAR HISTÓRICO
       if (cambioDependencia || cambioNombramiento || cambioGrupo) {
+        let dependenciaAntesDesc = "";
+        let dependenciaDespuesDesc = "";
+
+        if (cambioDependencia) {
+          const [depAntes, depDespues] = await Promise.all([
+            this.catalogoDependenciaModel
+              .findById(usuarioExistente.dependencia)
+              .lean<DependenciaLean>(),
+            this.catalogoDependenciaModel
+              .findById(updateData.dependencia)
+              .lean<DependenciaLean>(),
+          ]);
+
+          dependenciaAntesDesc = depAntes?.dependencia || "";
+          dependenciaDespuesDesc = depDespues?.dependencia || "";
+        }
+
         await this.usuarioHistorialModel.create({
           usuario_id: usuarioExistente._id,
           dependencia: usuarioExistente.dependencia,
@@ -409,8 +426,8 @@ export class UsuariosService {
           cambios: {
             dependencia: cambioDependencia
               ? {
-                  antes: usuarioExistente.dependencia,
-                  despues: updateData.dependencia,
+                  antes: dependenciaAntesDesc,
+                  despues: dependenciaDespuesDesc,
                 }
               : undefined,
             nombramiento: cambioNombramiento
