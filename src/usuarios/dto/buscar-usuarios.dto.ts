@@ -33,6 +33,10 @@ export class BuscarUsuariosDto {
 
   @IsString()
   @IsOptional()
+  dependencia?: string;
+
+  @IsString()
+  @IsOptional()
   grupo?: string;
 
   @Transform(({ value }) => {

@@ -50,7 +50,7 @@ export class CatalogoDependenciasController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   update(
     @Param('id') id: string,
     @Body() updateCatalogoDependenciaDto: UpdateCatalogoDependenciaDto,
@@ -63,14 +63,14 @@ export class CatalogoDependenciasController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   remove(@Param('id') id: string) {
     return this.catalogoDependenciasService.remove(id);
   }
 
   @Patch(':id/reactivar')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   reactivate(@Param('id') id: string) {
     return this.catalogoDependenciasService.reactivate(id);
   }
