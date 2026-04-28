@@ -442,4 +442,43 @@ export class MediaController {
       message: 'Archivo eliminado correctamente',
     };
   }
+
+  @Delete('associated/:associatedId/:associatedModel')
+  @ApiOperation({
+    summary: 'Eliminar archivo asociado por declaración y modelo',
+    description:
+      'Elimina archivo(s) activo(s) de ingresos por associatedId y associatedModel',
+  })
+  @ApiParam({
+    name: 'associatedId',
+    description: 'ID de la declaración asociada',
+    example: '64f1a2b3c7d8e9f0a1b2c3d4',
+  })
+  @ApiParam({
+    name: 'associatedModel',
+    description: 'Modelo asociado (HOJA_PERCEPCION o HOJA_DECLARACION)',
+    example: MEDIA_ASSOCIATED_MODELS.HOJA_DECLARACION,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Archivo(s) asociado(s) eliminado(s) correctamente',
+  })
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
+    param: 'associatedId',
+  })
+  async deleteAssociatedMedia(
+    @Param('associatedId') associatedId: string,
+    @Param('associatedModel') associatedModel: string,
+  ) {
+    await this.mediaService.deleteIngresoMediaByDeclaracionAndModel(
+      associatedId,
+      associatedModel,
+    );
+    return {
+      success: true,
+      message: 'Archivo asociado eliminado correctamente',
+    };
+  }
 }

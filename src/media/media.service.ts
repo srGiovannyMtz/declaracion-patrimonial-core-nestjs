@@ -151,6 +151,51 @@ export class MediaService {
     };
   }
 
+  async deleteIngresoMediaByDeclaracionAndModel(
+    declaracionId: string,
+    associatedModel: string,
+  ): Promise<void> {
+    const normalizedDeclaracionId = declaracionId.trim();
+    if (!Types.ObjectId.isValid(normalizedDeclaracionId)) {
+      throw new BadRequestException('ID de declaración no válido');
+    }
+
+    const canonicalModel = this.resolveAssociatedModel(associatedModel);
+    const isIngresoModel =
+      isAssociatedModelHojaPercepcion(canonicalModel) ||
+      isAssociatedModelHojaDeclaracion(canonicalModel);
+
+    if (!isIngresoModel) {
+      throw new BadRequestException(
+        'Solo se permite eliminar HOJA_PERCEPCION o HOJA_DECLARACION',
+      );
+    }
+
+    const mediaList = await this.mediaModel
+      .find({
+        associatedId: normalizedDeclaracionId,
+        associatedModel: { $in: INGRESOS_ASSOCIATED_MODELS },
+        status: 'active',
+      })
+      .exec();
+
+    const targetMedia = mediaList.filter((media) => {
+      const model = String(media.associatedModel);
+      return isAssociatedModelHojaPercepcion(canonicalModel)
+        ? isAssociatedModelHojaPercepcion(model)
+        : isAssociatedModelHojaDeclaracion(model);
+    });
+
+    for (const media of targetMedia) {
+      const mediaId = String(media._id);
+      try {
+        await this.deleteMedia(mediaId);
+      } catch {
+        await this.mediaModel.findByIdAndUpdate(mediaId, { status: 'deleted' });
+      }
+    }
+  }
+
   async getFile(mediaId: string): Promise<{ buffer: Buffer; media: Media }> {
     const media = await this.mediaModel.findById(mediaId);
     if (!media) {
