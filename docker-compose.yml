@@ -15,7 +15,7 @@ services:
     networks:
       - declaracion_patrimonial_network
     volumes:
-      - ./uploads:/usr/src/app/uploads
+      - declaracion_media_files:/usr/src/app/uploads 
 
   db:
     image: mongo:4.4
@@ -31,7 +31,7 @@ services:
       - declaracion_patrimonial_network
 
 volumes:
-  app_files:
+  declaracion_media_files:
   db_data:
 
 networks:
