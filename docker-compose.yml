@@ -15,7 +15,7 @@ services:
     networks:
       - declaracion_patrimonial_network
     volumes:
-      - ./uploads:/app/uploads
+      - ./uploads:/usr/src/app/uploads
 
   db:
     image: mongo:4.4
