@@ -6,6 +6,7 @@ import { DeclaracionSchema } from './schemas/declaracion.schema';
 import { UsuariosModule } from 'src/usuarios/usuarios.module';
 import { DocumentosModule } from 'src/documentos/documentos.module';
 import { MediaModule } from 'src/media/media.module';
+import { MailsModule } from 'src/mails/mails.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { MediaModule } from 'src/media/media.module';
     UsuariosModule,
     DocumentosModule,
     MediaModule,
+    MailsModule,
   ],
   controllers: [DeclaracionesController],
   providers: [DeclaracionesService],

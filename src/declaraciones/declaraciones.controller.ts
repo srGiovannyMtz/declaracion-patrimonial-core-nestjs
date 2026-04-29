@@ -38,6 +38,7 @@ import { DocumentosIngresosResponseDto } from './dto/documentos-ingresos-respons
 import { DeclarationPdfData } from './pdf/declaration-pdf.generator';
 import { DarDeBajaDeclaracionDto } from './dto/dar-de-baja-declaracion.dto';
 import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
+import { MailsService } from 'src/mails/mails.service';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -46,6 +47,7 @@ export class DeclaracionesController {
     private readonly documentosService: DocumentosService,
     private readonly usuariosService: UsuariosService,
     private readonly mediaService: MediaService,
+    private readonly mailsService: MailsService,
   ) {}
 
   @Get('/filtro')
@@ -162,6 +164,57 @@ export class DeclaracionesController {
     }
 
     const mediaId = ingresosMedia.hojaPercepcion._id?.toString();
+    if (!mediaId) {
+      throw new NotFoundException('Archivo no encontrado');
+    }
+
+    const { buffer, media } = await this.mediaService.getFile(mediaId);
+
+    res.set({
+      'Content-Type': media.mimeType,
+      'Content-Disposition': `attachment; filename="${media.originalName}"`,
+      'Content-Length': String(media.size),
+    });
+    res.send(buffer);
+  }
+
+  @Get(':declaracionId/descargar-hoja-declaracion')
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
+    param: 'declaracionId',
+  })
+  @ApiOperation({
+    summary: 'Descargar la hoja de declaración fiscal asociada a la declaración',
+  })
+  @ApiParam({
+    name: 'declaracionId',
+    description: 'ID de la declaración',
+    example: '64f1a2b3c7d8e9f0a1b2c3d4',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Archivo descargado',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Declaración sin hoja de declaración fiscal o archivo no encontrado',
+  })
+  async descargarHojaDeclaracion(
+    @Param('declaracionId') declaracionId: string,
+    @Res() res: Response,
+  ) {
+    const ingresosMedia =
+      await this.mediaService.getIngresoMediaByDeclaracionId(declaracionId);
+
+    if (!ingresosMedia.hojaDeclaracion) {
+      throw new NotFoundException(
+        'No hay hoja de declaración fiscal registrada para esta declaración',
+      );
+    }
+
+    const mediaId = ingresosMedia.hojaDeclaracion._id?.toString();
     if (!mediaId) {
       throw new NotFoundException('Archivo no encontrado');
     }
@@ -314,6 +367,61 @@ export class DeclaracionesController {
       'Content-Disposition': `attachment; filename="acuse-declaracion-${declaracion._id}.pdf"`,
     });
     res.send(pdfBuffer);
+  }
+
+  @Post(':declaracionId/enviar-acuse-correo/:usuarioId')
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS,
+    declaracionIdParam: 'declaracionId',
+    usuarioIdParam: 'usuarioId',
+  })
+  @ApiOperation({ summary: 'Enviar acuse de declaración por correo personal' })
+  @ApiResponse({ status: 200, description: 'Acuse enviado al correo personal correctamente' })
+  @ApiResponse({ status: 404, description: 'Declaración o usuario no encontrados' })
+  async enviarAcusePorCorreo(
+    @Param('declaracionId') declaracionId: string,
+    @Param('usuarioId') usuarioId: string,
+  ) {
+    const declaracion = (await this.declaracionesService.findById(declaracionId)) as DeclaracionDocumento;
+    const usuario = await this.usuariosService.findById(usuarioId);
+
+    if (!declaracion || !usuario) {
+      throw new NotFoundException('Declaración o usuario no encontrados');
+    }
+
+    const pdfBuffer = await this.documentosService.generateAcuseDeclaracionBuffer(
+      declaracion,
+      usuario.nombre,
+      usuario.num_empleado,
+    );
+
+    const formatterMx = new Intl.DateTimeFormat('es-MX', {
+      timeZone: 'America/Mexico_City',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const fechaFinalizacion = declaracion.finalizedAt
+      ? formatterMx.format(new Date(declaracion.finalizedAt as unknown as string))
+      : formatterMx.format(new Date());
+
+    await this.mailsService.sendAcuseDeclaracion({
+      correoPersonal: usuario.correo,
+      nombre: usuario.nombre,
+      folio: declaracion._id.toString(),
+      tipoDeclaracion: declaracion.metadata?.tipo || 'N/A',
+      year: declaracion.year,
+      numEmpleado: usuario.num_empleado,
+      fechaFinalizacion,
+      pdfBuffer,
+    });
+
+    return { success: true, message: 'Acuse enviado al correo personal correctamente' };
   }
 
   @Get(':id/validar')

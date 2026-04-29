@@ -39,28 +39,28 @@ export class CatalogoRolesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   async create(@Body() rol: Partial<CatalogoRol>) {
     return this.catalogoRolesService.create(rol);
   }
 
   @Put(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   async update(@Param('id') id: string, @Body() rol: Partial<CatalogoRol>) {
     return this.catalogoRolesService.update(id, rol);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   async delete(@Param('id') id: string) {
     return this.catalogoRolesService.delete(id);
   }
 
   @Post(':rolId/permisos/:permisoId')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   async addPermiso(
     @Param('rolId') rolId: string,
     @Param('permisoId') permisoId: string,
@@ -70,7 +70,7 @@ export class CatalogoRolesController {
 
   @Delete(':rolId/permisos/:permisoId')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR, RolesUsuarioEnum.SUPER_ADMINISTRADOR)
   async removePermiso(
     @Param('rolId') rolId: string,
     @Param('permisoId') permisoId: string,
