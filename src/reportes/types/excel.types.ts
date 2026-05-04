@@ -1,14 +1,22 @@
+export type DependenciaReporte = {
+  _id?: unknown;
+  clave?: string;
+  dependencia?: string;
+  descripcion?: string;
+};
+
 export type UsuarioReporte = {
   _id?: unknown;
   num_empleado?: string;
   nombre?: string;
-  dependencia?: string;
+  dependencia?: string | DependenciaReporte | null;
   nombramiento?: string;
 };
 
 export type DeclaracionReporte = {
   _id: unknown;
   metadata?: {
+    institucion?: string;
     tipo?: string;
   };
   usuario?: UsuarioReporte | null;
