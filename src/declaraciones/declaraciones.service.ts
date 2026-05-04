@@ -44,7 +44,7 @@ export class DeclaracionesService {
       throw new BadRequestException('ID de usuario no válido');
     }
 
-    return this.declaracionModel
+    const rows = await this.declaracionModel
       .find(
         {
           usuario: new Types.ObjectId(usuarioId),
@@ -55,6 +55,8 @@ export class DeclaracionesService {
       .sort({ createdAt: -1 })
       .lean()
       .exec();
+
+    return rows as unknown as Omit<DeclaracionDocumento, 'declaracion'>[];
   }
 
   async findAllByNumEmpleadoPaginated(

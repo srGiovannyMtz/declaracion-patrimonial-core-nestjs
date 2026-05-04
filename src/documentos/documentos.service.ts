@@ -1,4 +1,9 @@
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { format } from 'date-fns';
 import puppeteer from 'puppeteer';
 import { Usuario } from 'src/usuarios/schemas/usuario.schema';
@@ -7,45 +12,83 @@ import * as path from 'path';
 import TemporaryDocument from 'src/_utils/interfaces/temporaryStorage';
 import * as crypto from 'crypto';
 import { Declaracion, DeclaracionDocumento } from 'src/declaraciones/schemas/declaracion.schema';
-import { MediaService } from 'src/media/media.service';
-import { CreateMediaDto } from 'src/media/dto/create-media.dto';
-import { Media } from 'src/media/schemas/media.schema';
 import { generateDeclarationHtml, DeclarationPdfData } from 'src/declaraciones/pdf/declaration-pdf.generator';
+import * as QRCode from 'qrcode';
 
 @Injectable()
 export class DocumentosService {
+  private readonly logger = new Logger(DocumentosService.name);
   private readonly temporaryDocumentTtlMs = 5 * 60 * 1000;
   private temporaryStorage: Map<string, TemporaryDocument> = new Map();
+  /** Mismo archivo que `/img/...` en estáticos; en PDF se incrusta para no depender de APP_URL ni de `/api` */
+  private readonly headerBannerFile = 'tlj_logotlajo_declaracion_encabezado.png';
+
   constructor() { }
+
+  /**
+   * Lee `public/img/tlj_logotlajo_declaracion_encabezado.png` y devuelve data URL.
+   * Evita 404: con `setGlobalPrefix('api')` las estáticas viven en `/api/img/...`, no en `/img/...`.
+   */
+  private getHeaderBannerSrcForPdf(): string {
+    const candidates = [
+      path.join(process.cwd(), 'public', 'img', this.headerBannerFile),
+      path.join(__dirname, '..', '..', 'public', 'img', this.headerBannerFile),
+    ];
+    for (const imgPath of candidates) {
+      try {
+        if (!fs.existsSync(imgPath)) {
+          continue;
+        }
+        const b64 = fs.readFileSync(imgPath).toString('base64');
+        return `data:image/png;base64,${b64}`;
+      } catch {
+        /* siguiente ruta */
+      }
+    }
+    const base = (process.env.APP_URL || 'http://localhost:3001').replace(/\/$/, '');
+    this.logger.warn(
+      `Encabezado PDF: no se leyó public/img/${this.headerBannerFile} (probó: ${candidates.join(', ')}). Se usa URL /api/img.`,
+    );
+    return `${base}/api/img/${this.headerBannerFile}`;
+  }
+
+  /** Plantillas copiadas a `dist/_utils/templates` en build; fallback a `src` en desarrollo */
+  private resolveTemplatePath(filename: string): string {
+    const fromDist = path.join(__dirname, '..', '_utils', 'templates', filename);
+    if (fs.existsSync(fromDist)) {
+      return fromDist;
+    }
+    return path.join(process.cwd(), 'src', '_utils', 'templates', filename);
+  }
 
   async generateResponsivaBuffer(usuario: Usuario, password: string): Promise<Buffer> {
     try {
       const htmlContent = await this.renderTemplate(usuario, password);
       return await this.generatePdf(htmlContent, 'legal');
     } catch (error) {
+      this.logPdfError('responsiva', error);
       throw new InternalServerErrorException('Error al generar la responsiva');
     }
   }
 
+  private logPdfError(context: string, error: unknown): void {
+    if (error instanceof Error) {
+      this.logger.error(`[${context}] ${error.message}`, error.stack);
+    } else {
+      this.logger.error(`[${context}] ${String(error)}`);
+    }
+  }
+
   private async renderTemplate(usuario: Usuario, password: string): Promise<string> {
-    const htmlFilePath = path.join(
-      __dirname,
-      '..',
-      '..',
-      'src',
-      '_utils',
-      'templates',
-      'responsiva-inscripcion.html'
-    );
-    const baseUrl = process.env.APP_URL || 'http://localhost:3001';
-    const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
+    const htmlFilePath = this.resolveTemplatePath('responsiva-inscripcion.html');
+    const imageUrl = this.getHeaderBannerSrcForPdf();
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
     const fechaFormateada = format(new Date(), 'dd/MM/yyyy');
     const linkLogin = process.env.NEXT_URL_SERVER_WEB || 'http://localhost:3000';
 
     return htmlTemplate
       .replace('[FECHA]', fechaFormateada)
-      .replace('[IMAGE_URL]', imageUrl)
+      .replace(/\[IMAGE_URL\]/g, imageUrl)
       .replaceAll('[LOGIN_LINK]', linkLogin)
       .replace('[USUARIO]', usuario.nombre.toUpperCase())
       .replace('[NUM_EMPLEADO]', usuario.num_empleado)
@@ -60,6 +103,7 @@ export class DocumentosService {
       const htmlContent = await this.renderAcuseTemplate(declaracion, usuarioNombre, folio, numEmpleado);
       return await this.generatePdf(htmlContent, 'letter');
     } catch (error) {
+      this.logPdfError('acuse-declaracion', error);
       throw new InternalServerErrorException('Error al generar el acuse de declaración');
     }
   }
@@ -70,17 +114,8 @@ export class DocumentosService {
     folio: string,
     numEmpleado: string
   ): Promise<string> {
-    const htmlFilePath = path.join(
-      __dirname,
-      '..',
-      '..',
-      'src',
-      '_utils',
-      'templates',
-      'comprobante.html'
-    );
-    const baseUrl = process.env.APP_URL || 'http://localhost:3001';
-    const imageUrl = `${baseUrl}/img/tlj_logotlajo_declaracion_encabezado.png`;
+    const htmlFilePath = this.resolveTemplatePath('comprobante.html');
+    const imageUrl = this.getHeaderBannerSrcForPdf();
     const htmlTemplate = fs.readFileSync(htmlFilePath, 'utf-8');
     const formatterMx = new Intl.DateTimeFormat('es-MX', {
       timeZone: 'America/Mexico_City',
@@ -97,15 +132,30 @@ export class DocumentosService {
       : 'N/A';
     const fechaActual = formatterMx.format(new Date());
 
+    const tipoDeclaracion = declaracion.metadata?.tipo ?? 'N/A';
+    const nombreQr = (usuarioNombre ?? '').toUpperCase();
+    const qrPayload = [
+      `Nombre de empleado: ${nombreQr}`,
+      `Tipo de declaración: ${tipoDeclaracion}`,
+      `Folio: ${folio}`,
+      `Fecha terminación: ${fechaFinalizacion}`,
+    ].join(' ');
+    const qrDataUrl = await QRCode.toDataURL(qrPayload, {
+      margin: 1,
+      width: 128,
+      errorCorrectionLevel: 'M',
+    });
+
     return htmlTemplate
       .replace(/\[IMAGE_URL\]/g, imageUrl)
+      .replace(/\[QR_DATA_URL\]/g, qrDataUrl)
       .replace(/\[FOLIO\]/g, folio)
       .replace(/\[FECHA_ACTUAL\]/g, fechaActual)
       .replace(/\[FECHA_FINALIZACION\]/g, fechaFinalizacion)
-      .replace(/\[USUARIO\]/g, usuarioNombre.toUpperCase())
-      .replace(/\[TIPO_DECLARACIÓN\]/g, declaracion.metadata?.tipo || 'N/A')
+      .replace(/\[USUARIO\]/g, nombreQr)
+      .replace(/\[TIPO_DECLARACIÓN\]/g, tipoDeclaracion)
       .replace(/\[YEAR\]/g, declaracion.year.toString())
-      .replace(/\[NUM_EMPLEADO\]/g, numEmpleado)
+      .replace(/\[NUM_EMPLEADO\]/g, numEmpleado ?? '')
       .replace(/\[TOKEN\]/g, crypto.randomBytes(16).toString('hex'));
   }
 
@@ -117,7 +167,7 @@ export class DocumentosService {
 
     try {
       const page = await browser.newPage();
-      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+      await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
 
       const pdfBuffer = await page.pdf({
         format: formatType,
@@ -202,7 +252,7 @@ export class DocumentosService {
 
     try {
       const page = await browser.newPage();
-      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+      await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
 
       const folio = data.declaracion?.metadata?.folio || '';
       const pdfBuffer = await page.pdf({
