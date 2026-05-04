@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import * as ExcelJS from 'exceljs';
 import { Model } from 'mongoose';
 import { TIPO_DECLARACION_ENUM } from '../_utils/enum/tipoDeclaracion.enum';
 import { Auditoria } from '../auditorias/entities/auditoria.entity';
@@ -176,6 +177,108 @@ describe('ReportesService (characterization)', () => {
 
     await expect(service.generarReporteExcel(dto)).rejects.toThrow(
       new BadRequestException('La fechaInicio no puede ser mayor que fechaFin'),
+    );
+  });
+
+  it('debe exportar el nombre de dependencia poblado en Reporte 2', async () => {
+    const exec = jest.fn().mockResolvedValue([
+      {
+        _id: 'dec-1',
+        metadata: { tipo: TIPO_DECLARACION_ENUM.INICIAL },
+        usuario: {
+          _id: 'usr-1',
+          num_empleado: '1001',
+          nombre: 'Ada Lovelace',
+          dependencia: {
+            _id: 'dep-1',
+            dependencia: 'Secretaría de Innovación',
+          },
+          nombramiento: 'Directora',
+        },
+      },
+    ]);
+    const lean = jest.fn().mockReturnValue({ exec });
+    const sort = jest.fn().mockReturnValue({ lean });
+    const populate = jest.fn().mockReturnValue({ sort });
+    const find = jest.fn().mockReturnValue({ populate });
+    const declaracionModelMock = {
+      find,
+      aggregate: jest.fn(),
+    } as unknown as Model<DeclaracionDocumento>;
+    const service = new ReportesService(
+      declaracionModelMock,
+      { obtenerDashboardEstadisticas: jest.fn() } as unknown as DashboardService,
+    );
+
+    const response = await service.generarReporteExcel({
+      fechaInicio: '2026-01-01T00:00:00.000Z',
+      fechaFin: '2026-01-31T23:59:59.999Z',
+      tiposDeclaracion: [TIPO_DECLARACION_ENUM.INICIAL],
+      tipoReporte: TipoReporteExcelEnum.REPORTE_2,
+    });
+
+    expect(populate).toHaveBeenCalledWith({
+      path: 'usuario',
+      select: 'num_empleado nombre dependencia nombramiento',
+      populate: {
+        path: 'dependencia',
+        model: 'CatalogoDependencia',
+        select: 'dependencia clave descripcion',
+      },
+    });
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(response.buffer);
+    const worksheet = workbook.getWorksheet('Reporte 2');
+
+    expect(worksheet?.getRow(2).getCell(3).value).toBe(
+      'Secretaría de Innovación',
+    );
+  });
+
+  it('debe usar metadata.institucion cuando la dependencia no se puede poblar en Reporte 2', async () => {
+    const exec = jest.fn().mockResolvedValue([
+      {
+        _id: 'dec-2',
+        metadata: {
+          tipo: TIPO_DECLARACION_ENUM.INICIAL,
+          institucion: 'AYUNTAMIENTO DE TLAJOMULCO DE ZUÑIGA',
+        },
+        usuario: {
+          _id: 'usr-2',
+          num_empleado: '1002',
+          nombre: 'Grace Hopper',
+          dependencia: null,
+          nombramiento: 'Arquitecta',
+        },
+      },
+    ]);
+    const lean = jest.fn().mockReturnValue({ exec });
+    const sort = jest.fn().mockReturnValue({ lean });
+    const populate = jest.fn().mockReturnValue({ sort });
+    const find = jest.fn().mockReturnValue({ populate });
+    const declaracionModelMock = {
+      find,
+      aggregate: jest.fn(),
+    } as unknown as Model<DeclaracionDocumento>;
+    const service = new ReportesService(
+      declaracionModelMock,
+      { obtenerDashboardEstadisticas: jest.fn() } as unknown as DashboardService,
+    );
+
+    const response = await service.generarReporteExcel({
+      fechaInicio: '2026-01-01T00:00:00.000Z',
+      fechaFin: '2026-01-31T23:59:59.999Z',
+      tiposDeclaracion: [TIPO_DECLARACION_ENUM.INICIAL],
+      tipoReporte: TipoReporteExcelEnum.REPORTE_2,
+    });
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(response.buffer);
+    const worksheet = workbook.getWorksheet('Reporte 2');
+
+    expect(worksheet?.getRow(2).getCell(3).value).toBe(
+      'AYUNTAMIENTO DE TLAJOMULCO DE ZUÑIGA',
     );
   });
 });

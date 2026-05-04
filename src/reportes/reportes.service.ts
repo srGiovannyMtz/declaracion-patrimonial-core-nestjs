@@ -9,6 +9,7 @@ import { TipoReporteExcelEnum } from './enums/tipo-reporte.enum';
 import type { DashboardResponse } from './types/dashboard.types';
 import type {
   DeclaracionReporte,
+  DependenciaReporte,
   Reporte1Row,
   Reporte2Row,
 } from './types/excel.types';
@@ -85,7 +86,15 @@ export class ReportesService {
         metadata: 1,
         usuario: 1,
       })
-      .populate('usuario', 'num_empleado nombre dependencia nombramiento')
+      .populate({
+        path: 'usuario',
+        select: 'num_empleado nombre dependencia nombramiento',
+        populate: {
+          path: 'dependencia',
+          model: 'CatalogoDependencia',
+          select: 'dependencia clave descripcion',
+        },
+      })
       .sort({ createdAt: 1 })
       .lean()
       .exec();
@@ -133,7 +142,10 @@ export class ReportesService {
         groupedRows.set(key, {
           numeroEmpleado: this.toSafeString(declaracion.usuario?.num_empleado),
           nombreCompleto: this.toSafeString(declaracion.usuario?.nombre),
-          dependencia: this.toSafeString(declaracion.usuario?.dependencia),
+          dependencia: this.obtenerNombreDependencia(
+            declaracion.usuario?.dependencia,
+            declaracion.metadata?.institucion,
+          ),
           nombramiento: this.toSafeString(declaracion.usuario?.nombramiento),
           tipoDeclaracion,
           total: 0,
@@ -268,6 +280,19 @@ export class ReportesService {
     const fin = fechaFin.toISOString().slice(0, 10);
 
     return `${prefijo}_${inicio}_${fin}.xlsx`;
+  }
+
+  private obtenerNombreDependencia(
+    dependencia: string | DependenciaReporte | null | undefined,
+    institucion?: string,
+  ): string {
+    if (typeof dependencia === 'string') {
+      return this.toSafeString(dependencia);
+    }
+
+    return this.toSafeString(
+      dependencia?.dependencia ?? dependencia?.descripcion ?? institucion,
+    );
   }
 
   private stringifySeguro(value: unknown): string {
