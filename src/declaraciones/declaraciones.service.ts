@@ -197,13 +197,16 @@ export class DeclaracionesService {
     try {
       const {
         id_declaracion,
-        id_usuario,
         nombre_categoria,
         nombre_seccion,
         respuestas_categoria,
       } = updateDeclaracioneDto;
+
+      if (!Types.ObjectId.isValid(id_declaracion)) {
+        throw new BadRequestException('ID de declaración no válido.');
+      }
+
       const declaracionObjectId = new Types.ObjectId(id_declaracion);
-      const usuarioObjectId = new Types.ObjectId(id_usuario);
       const transformarTexto = (text: string) =>
         diacritics.remove(text).trim().toUpperCase();
       const respuestasCategoriaTransformada = Object.entries(
@@ -214,12 +217,10 @@ export class DeclaracionesService {
       }, {});
 
       const declaracion = await this.declaracionModel
-        .findOne({ _id: declaracionObjectId, usuario: usuarioObjectId })
+        .findById(declaracionObjectId)
         .exec();
       if (!declaracion) {
-        throw new NotFoundException(
-          'Declaración no encontrada o no está asociada con el usuario.',
-        );
+        throw new NotFoundException('Declaración no encontrada.');
       }
       if (declaracion.estatusDeclaracion === EstatusDeclaracionEnum.BAJA) {
         throw new BadRequestException(

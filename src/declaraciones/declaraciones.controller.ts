@@ -76,7 +76,11 @@ export class DeclaracionesController {
   }
 
   @Patch('/actualizar-declaracion')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_ID_BODY,
+    field: 'id_declaracion',
+  })
   actualizarDeclaracion(@Body() updateDeclaracioneDto: UpdateDeclaracioneDto) {
     return this.declaracionesService.updateDeclaracion(updateDeclaracioneDto);
   }

@@ -94,6 +94,18 @@ export class OwnerOrAdminGuard implements CanActivate {
         return true;
       }
 
+      case OwnerPolicyStrategy.DECLARACION_ID_BODY: {
+        const declaracionId = request.body?.[policy.field];
+        this.assertObjectId(
+          declaracionId,
+          `Campo ${policy.field} no válido`,
+        );
+        const declaracionOwnerId =
+          await this.findDeclaracionOwnerId(declaracionId);
+        this.assertOwnerByUserId(declaracionOwnerId, user.id);
+        return true;
+      }
+
       case OwnerPolicyStrategy.MEDIA_ID_PARAM: {
         const mediaId = request.params?.[policy.param];
         this.assertObjectId(mediaId, `Parámetro ${policy.param} no válido`);

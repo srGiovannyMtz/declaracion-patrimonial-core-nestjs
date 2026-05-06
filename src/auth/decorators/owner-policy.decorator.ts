@@ -6,6 +6,7 @@ export enum OwnerPolicyStrategy {
   USER_ID_PARAM = 'USER_ID_PARAM',
   NUM_EMPLEADO_PARAM = 'NUM_EMPLEADO_PARAM',
   DECLARACION_ID_PARAM = 'DECLARACION_ID_PARAM',
+  DECLARACION_ID_BODY = 'DECLARACION_ID_BODY',
   MEDIA_ID_PARAM = 'MEDIA_ID_PARAM',
   DECLARACION_AND_USUARIO_PARAMS = 'DECLARACION_AND_USUARIO_PARAMS',
 }
@@ -25,6 +26,11 @@ type DeclaracionIdParamPolicy = {
   param: string;
 };
 
+type DeclaracionIdBodyPolicy = {
+  strategy: OwnerPolicyStrategy.DECLARACION_ID_BODY;
+  field: string;
+};
+
 type MediaIdParamPolicy = {
   strategy: OwnerPolicyStrategy.MEDIA_ID_PARAM;
   param: string;
@@ -40,6 +46,7 @@ export type OwnerPolicyMetadata =
   | UserIdParamPolicy
   | NumEmpleadoParamPolicy
   | DeclaracionIdParamPolicy
+  | DeclaracionIdBodyPolicy
   | MediaIdParamPolicy
   | DeclaracionAndUsuarioParamsPolicy;
 
