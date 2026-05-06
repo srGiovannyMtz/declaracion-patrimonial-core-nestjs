@@ -32,13 +32,14 @@ import {
   OwnerPolicy,
   OwnerPolicyStrategy,
 } from 'src/auth/decorators/owner-policy.decorator';
-import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
+import { OwnerGuard } from 'src/auth/guard/owner.guard';
 import { MediaService } from 'src/media/media.service';
 import { DocumentosIngresosResponseDto } from './dto/documentos-ingresos-response.dto';
 import { DeclarationPdfData } from './pdf/declaration-pdf.generator';
 import { DarDeBajaDeclaracionDto } from './dto/dar-de-baja-declaracion.dto';
 import { RolesUsuarioEnum } from 'src/_utils/enum/rolesUsuario.enum';
 import { MailsService } from 'src/mails/mails.service';
+import { OwnerOrAdminGuard } from 'src/auth/guard/owner-or-admin.guard';
 
 @Controller('declaraciones')
 export class DeclaracionesController {
@@ -81,7 +82,7 @@ export class DeclaracionesController {
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'id',
@@ -91,7 +92,7 @@ export class DeclaracionesController {
   }
 
   @Get(':id/documentos-ingresos')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'id',
@@ -129,7 +130,7 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-hoja-percepcion')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'declaracionId',
@@ -179,13 +180,14 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-hoja-declaracion')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'declaracionId',
   })
   @ApiOperation({
-    summary: 'Descargar la hoja de declaración fiscal asociada a la declaración',
+    summary:
+      'Descargar la hoja de declaración fiscal asociada a la declaración',
   })
   @ApiParam({
     name: 'declaracionId',
@@ -252,7 +254,7 @@ export class DeclaracionesController {
   }
 
   @Get('resumen/usuario/:num_empleado')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.NUM_EMPLEADO_PARAM,
     param: 'num_empleado',
@@ -263,7 +265,13 @@ export class DeclaracionesController {
 
   @Post('filtrar')
   async filtrar(@Body() filtros: FilterDeclaracionesDto) {
-    const { page = 1, limit = 10, sortBy = 'createdAt', sortOrder = 'desc', ...rest } = filtros;
+    const {
+      page = 1,
+      limit = 10,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
+      ...rest
+    } = filtros;
     return this.declaracionesService.filtrarDeclaracionesAvanzado(
       rest,
       page,
@@ -275,8 +283,20 @@ export class DeclaracionesController {
 
   @Post('transparencia')
   async transparencia(@Body() filtros: any) {
-    const { page = 1, limit = 10, sortBy = 'finalizedAt', sortOrder = 'desc', ...rest } = filtros;
-    return this.declaracionesService.filtrarDeclaracionesTransparencia(rest, page, limit, sortBy, sortOrder);
+    const {
+      page = 1,
+      limit = 10,
+      sortBy = 'finalizedAt',
+      sortOrder = 'desc',
+      ...rest
+    } = filtros;
+    return this.declaracionesService.filtrarDeclaracionesTransparencia(
+      rest,
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+    );
   }
 
   @Patch('finalizar')
@@ -310,7 +330,7 @@ export class DeclaracionesController {
   }
 
   @Patch('reabrir/:id')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'id',
@@ -338,7 +358,7 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-acuse/:usuarioId')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS,
     declaracionIdParam: 'declaracionId',
@@ -370,31 +390,40 @@ export class DeclaracionesController {
   }
 
   @Post(':declaracionId/enviar-acuse-correo/:usuarioId')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS,
     declaracionIdParam: 'declaracionId',
     usuarioIdParam: 'usuarioId',
   })
   @ApiOperation({ summary: 'Enviar acuse de declaración por correo personal' })
-  @ApiResponse({ status: 200, description: 'Acuse enviado al correo personal correctamente' })
-  @ApiResponse({ status: 404, description: 'Declaración o usuario no encontrados' })
+  @ApiResponse({
+    status: 200,
+    description: 'Acuse enviado al correo personal correctamente',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Declaración o usuario no encontrados',
+  })
   async enviarAcusePorCorreo(
     @Param('declaracionId') declaracionId: string,
     @Param('usuarioId') usuarioId: string,
   ) {
-    const declaracion = (await this.declaracionesService.findById(declaracionId)) as DeclaracionDocumento;
+    const declaracion = (await this.declaracionesService.findById(
+      declaracionId,
+    )) as DeclaracionDocumento;
     const usuario = await this.usuariosService.findById(usuarioId);
 
     if (!declaracion || !usuario) {
       throw new NotFoundException('Declaración o usuario no encontrados');
     }
 
-    const pdfBuffer = await this.documentosService.generateAcuseDeclaracionBuffer(
-      declaracion,
-      usuario.nombre,
-      usuario.num_empleado,
-    );
+    const pdfBuffer =
+      await this.documentosService.generateAcuseDeclaracionBuffer(
+        declaracion,
+        usuario.nombre,
+        usuario.num_empleado,
+      );
 
     const formatterMx = new Intl.DateTimeFormat('es-MX', {
       timeZone: 'America/Mexico_City',
@@ -407,7 +436,9 @@ export class DeclaracionesController {
       hour12: false,
     });
     const fechaFinalizacion = declaracion.finalizedAt
-      ? formatterMx.format(new Date(declaracion.finalizedAt as unknown as string))
+      ? formatterMx.format(
+          new Date(declaracion.finalizedAt as unknown as string),
+        )
       : formatterMx.format(new Date());
 
     await this.mailsService.sendAcuseDeclaracion({
@@ -421,11 +452,14 @@ export class DeclaracionesController {
       pdfBuffer,
     });
 
-    return { success: true, message: 'Acuse enviado al correo personal correctamente' };
+    return {
+      success: true,
+      message: 'Acuse enviado al correo personal correctamente',
+    };
   }
 
   @Get(':id/validar')
-  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'id',
@@ -500,11 +534,22 @@ export class DeclaracionesController {
   @Patch(':id/dar-de-baja')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RolesUsuarioEnum.SUPER_ADMINISTRADOR)
-  @ApiOperation({ summary: 'Dar de baja (soft delete) una declaración concluida' })
+  @ApiOperation({
+    summary: 'Dar de baja (soft delete) una declaración concluida',
+  })
   @ApiParam({ name: 'id', description: 'ID de la declaración' })
-  @ApiResponse({ status: 200, description: 'Declaración dada de baja exitosamente' })
-  @ApiResponse({ status: 400, description: 'La declaración no está en estatus CONCLUIDA' })
-  @ApiResponse({ status: 403, description: 'Solo el SUPER_ADMINISTRADOR puede realizar esta acción' })
+  @ApiResponse({
+    status: 200,
+    description: 'Declaración dada de baja exitosamente',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'La declaración no está en estatus CONCLUIDA',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Solo el SUPER_ADMINISTRADOR puede realizar esta acción',
+  })
   @ApiResponse({ status: 404, description: 'Declaración no encontrada' })
   async darDeBajaDeclaracion(
     @Param('id') id: string,
@@ -513,7 +558,9 @@ export class DeclaracionesController {
   ) {
     const adminId = (req as any).user?.id;
     if (!adminId) {
-      throw new ForbiddenException('No se pudo identificar al usuario autenticado');
+      throw new ForbiddenException(
+        'No se pudo identificar al usuario autenticado',
+      );
     }
 
     const resultado = await this.declaracionesService.darDeBajaDeclaracion(

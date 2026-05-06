@@ -49,6 +49,7 @@ export class OwnerOrAdminGuard implements CanActivate {
     const isAdmin = this.isAdmin(user.roles);
 
     if (
+      this.allowAdminAccess() &&
       isAdmin &&
       policy.strategy !== OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS
     ) {
@@ -133,6 +134,10 @@ export class OwnerOrAdminGuard implements CanActivate {
       default:
         return true;
     }
+  }
+
+  protected allowAdminAccess(): boolean {
+    return true;
   }
 
   private getPolicyMetadata(
