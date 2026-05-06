@@ -665,7 +665,7 @@ export class DeclaracionesService {
     finalizarDto: FinalizarDeclaracionDto,
   ): Promise<DeclaracionDocumento> {
     try {
-      const { declaracionId, nuevoEstatus, usuarioId } = finalizarDto;
+      const { declaracionId, nuevoEstatus } = finalizarDto;
       if (!Types.ObjectId.isValid(declaracionId)) {
         throw new BadRequestException('ID de declaración no válido');
       }

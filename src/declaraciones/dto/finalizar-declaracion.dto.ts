@@ -1,26 +1,36 @@
-// src/declaraciones/dto/finalizar-declaracion.dto.ts
-import { IsNotEmpty, IsString, IsEnum, IsOptional } from 'class-validator';
+import {
+  IsEnum,
+  IsMongoId,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { EstatusDeclaracionEnum } from 'src/_utils/enum/estatusDeclaracion.enum';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FinalizarDeclaracionDto {
-  @ApiProperty({ description: 'ID de la declaración a finalizar' })
+  @ApiProperty({
+    description: 'ID de la declaración a finalizar',
+    example: '659c73634053ddaa9190d446',
+  })
   @IsNotEmpty()
-  @IsString()
+  @IsMongoId({ message: 'El id de la declaración debe ser un ObjectId válido.' })
   declaracionId: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Nuevo estatus de la declaración',
     enum: EstatusDeclaracionEnum,
-    example: EstatusDeclaracionEnum.CONCLUIDA
+    example: EstatusDeclaracionEnum.CONCLUIDA,
   })
   @IsNotEmpty()
   @IsEnum(EstatusDeclaracionEnum)
   nuevoEstatus: EstatusDeclaracionEnum;
 
-  @ApiProperty({ 
-    description: 'ID del usuario que realiza la acción (opcional para auditoría)',
-    required: false 
+  @ApiPropertyOptional({
+    example: '659c73634053ddaa9190d447',
+    deprecated: true,
+    description:
+      'Campo legado. La autorización de finalizar ya no depende del id del usuario enviado por el cliente.',
   })
   @IsOptional()
   @IsString()

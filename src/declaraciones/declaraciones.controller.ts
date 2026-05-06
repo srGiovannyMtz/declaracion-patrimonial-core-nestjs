@@ -134,7 +134,7 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-hoja-percepcion')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'declaracionId',
@@ -184,7 +184,7 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-hoja-declaracion')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'declaracionId',
@@ -258,7 +258,7 @@ export class DeclaracionesController {
   }
 
   @Get('resumen/usuario/:num_empleado')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.NUM_EMPLEADO_PARAM,
     param: 'num_empleado',
@@ -304,7 +304,11 @@ export class DeclaracionesController {
   }
 
   @Patch('finalizar')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @OwnerPolicy({
+    strategy: OwnerPolicyStrategy.DECLARACION_ID_BODY,
+    field: 'declaracionId',
+  })
   @ApiOperation({ summary: 'Finalizar o cambiar estatus de una declaración' })
   @ApiResponse({
     status: 200,
@@ -334,7 +338,8 @@ export class DeclaracionesController {
   }
 
   @Patch('reabrir/:id')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RolesUsuarioEnum.ADMINISTRADOR)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'id',
@@ -362,7 +367,7 @@ export class DeclaracionesController {
   }
 
   @Get(':declaracionId/descargar-acuse/:usuarioId')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS,
     declaracionIdParam: 'declaracionId',
@@ -394,7 +399,7 @@ export class DeclaracionesController {
   }
 
   @Post(':declaracionId/enviar-acuse-correo/:usuarioId')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS,
     declaracionIdParam: 'declaracionId',
@@ -463,7 +468,7 @@ export class DeclaracionesController {
   }
 
   @Get(':id/validar')
-  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerOrAdminGuard)
   @OwnerPolicy({
     strategy: OwnerPolicyStrategy.DECLARACION_ID_PARAM,
     param: 'id',
