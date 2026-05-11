@@ -17,6 +17,19 @@
       height: 75px;
     }
 
+    .acuse-qr-wrap {
+      display: flex;
+      justify-content: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .acuse-qr-wrap img {
+      display: block;
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+    }
+
     .main-content {
       display: flex;
       flex-direction: column;
@@ -100,6 +113,9 @@
     <div class="encabezado-derecha">
       <p class="body-text margin-general">Municipio de Tlajomulco de Zúñiga</p>
       <p class="body-text margin-general">Fecha finalización: [FECHA_FINALIZACION]</p>
+    </div>
+    <div class="acuse-qr-wrap">
+      <img src="[QR_DATA_URL]" alt="Código QR de verificación del acuse" width="110" height="110" />
     </div>
     <p class="subtitulo-text " >FOLIO: [FOLIO]</p>
     <p class="subtitulo-text margin-general">[USUARIO]</p>

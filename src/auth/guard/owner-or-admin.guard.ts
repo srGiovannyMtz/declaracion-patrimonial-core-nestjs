@@ -58,14 +58,18 @@ export class OwnerOrAdminGuard implements CanActivate {
 
     switch (policy.strategy) {
       case OwnerPolicyStrategy.USER_ID_PARAM: {
-        const paramUserId = request.params?.[policy.param];
+        const paramUserId = this.normalizeRouteParam(
+          request.params?.[policy.param],
+        );
         this.assertObjectId(paramUserId, `Parámetro ${policy.param} no válido`);
         this.assertOwnerByUserId(paramUserId, user.id);
         return true;
       }
 
       case OwnerPolicyStrategy.NUM_EMPLEADO_PARAM: {
-        const paramNumEmpleado = request.params?.[policy.param];
+        const paramNumEmpleado = this.normalizeRouteParam(
+          request.params?.[policy.param],
+        );
 
         if (!paramNumEmpleado) {
           throw new ForbiddenException(
@@ -83,7 +87,9 @@ export class OwnerOrAdminGuard implements CanActivate {
       }
 
       case OwnerPolicyStrategy.DECLARACION_ID_PARAM: {
-        const declaracionId = request.params?.[policy.param];
+        const declaracionId = this.normalizeRouteParam(
+          request.params?.[policy.param],
+        );
         this.assertObjectId(
           declaracionId,
           `Parámetro ${policy.param} no válido`,
@@ -107,7 +113,9 @@ export class OwnerOrAdminGuard implements CanActivate {
       }
 
       case OwnerPolicyStrategy.MEDIA_ID_PARAM: {
-        const mediaId = request.params?.[policy.param];
+        const mediaId = this.normalizeRouteParam(
+          request.params?.[policy.param],
+        );
         this.assertObjectId(mediaId, `Parámetro ${policy.param} no válido`);
         const mediaOwnerId = await this.findMediaOwnerId(mediaId);
         this.assertOwnerByUserId(mediaOwnerId, user.id);
@@ -115,8 +123,12 @@ export class OwnerOrAdminGuard implements CanActivate {
       }
 
       case OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS: {
-        const declaracionId = request.params?.[policy.declaracionIdParam];
-        const usuarioId = request.params?.[policy.usuarioIdParam];
+        const declaracionId = this.normalizeRouteParam(
+          request.params?.[policy.declaracionIdParam],
+        );
+        const usuarioId = this.normalizeRouteParam(
+          request.params?.[policy.usuarioIdParam],
+        );
 
         this.assertObjectId(
           declaracionId,
@@ -148,8 +160,14 @@ export class OwnerOrAdminGuard implements CanActivate {
     }
   }
 
-  protected allowAdminAccess(): boolean {
-    return true;
+  /** Express tipa `params` como `string | string[]` en rutas catch-all u otras variantes */
+  private normalizeRouteParam(
+    value: string | string[] | undefined,
+  ): string | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+    return Array.isArray(value) ? value[0] : value;
   }
 
   private getPolicyMetadata(
@@ -185,7 +203,7 @@ export class OwnerOrAdminGuard implements CanActivate {
   private assertObjectId(
     value: string | undefined,
     errorMessage: string,
-  ): void {
+  ): asserts value is string {
     if (!value || !Types.ObjectId.isValid(value)) {
       throw new ForbiddenException(errorMessage);
     }
