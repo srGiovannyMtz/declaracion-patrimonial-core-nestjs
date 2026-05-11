@@ -88,17 +88,27 @@ export class CatalogoDependenciasService {
     return this.catalogoDependenciaModel.find().exec();
   }
 
-  async findAllPaginated(page: number = 1, limit: number = 10) {
+  async findAllPaginated(page: number = 1, limit: number = 10, search: string = '') {
     const skip = (page - 1) * limit;
+
+    const filtro = search
+      ? {
+          $or: [
+            { clave: { $regex: search, $options: 'i' } },
+            { dependencia: { $regex: search, $options: 'i' } },
+          ],
+        }
+      : {};
+
     const [data, total] = await Promise.all([
       this.catalogoDependenciaModel
-        .find()
+        .find(filtro)
         .skip(skip)
         .limit(limit)
         .sort({ createdAt: -1 })
         .lean()
         .exec(),
-      this.catalogoDependenciaModel.countDocuments(),
+      this.catalogoDependenciaModel.countDocuments(filtro),
     ]);
     return {
       dependencias: data,

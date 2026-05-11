@@ -105,11 +105,13 @@ export class ReportesService {
   private construirRowsReporte1(
     declaraciones: DeclaracionReporte[],
   ): Reporte1Row[] {
+    const appUrl = (process.env.APP_URL || 'http://localhost:3001').replace(/\/+$/, '');
     const rows = declaraciones.map((declaracion) => ({
       numeroEmpleado: this.toSafeString(declaracion.usuario?.num_empleado),
       nombreCompleto: this.toSafeString(declaracion.usuario?.nombre),
       tipoDeclaracion: this.toSafeString(declaracion.metadata?.tipo),
       folioInicial: this.toSafeString(declaracion._id),
+      linkTransparencia: `${appUrl}/api/declaraciones/${this.toSafeString(declaracion._id).replace(/"/g, '')}/descargar-pdf-transparencia`,
     }));
 
     return rows.sort((a, b) => {
@@ -181,10 +183,17 @@ export class ReportesService {
       { header: 'Nombre completo', key: 'nombreCompleto', width: 35 },
       { header: 'Tipo de declaración', key: 'tipoDeclaracion', width: 22 },
       { header: 'Folio inicial', key: 'folioInicial', width: 28 },
+      { header: 'Link de Transparencia', key: 'linkTransparencia', width: 60 },
     ];
 
-    rows.forEach((row) => worksheet.addRow(row));
-    this.formatearWorksheet(worksheet, 'A1', 'D1');
+    rows.forEach((row, index) => {
+      const excelRow = worksheet.addRow(row);
+      const linkCell = excelRow.getCell(5);
+      if (row.linkTransparencia) {
+        linkCell.value = row.linkTransparencia;
+      }
+    });
+    this.formatearWorksheet(worksheet, 'A1', 'E1');
 
     return this.exportarWorkbook(workbook);
   }

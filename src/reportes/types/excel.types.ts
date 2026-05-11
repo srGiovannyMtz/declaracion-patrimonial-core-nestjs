@@ -27,6 +27,7 @@ export type Reporte1Row = {
   nombreCompleto: string;
   tipoDeclaracion: string;
   folioInicial: string;
+  linkTransparencia: string;
 };
 
 export type Reporte2Row = {

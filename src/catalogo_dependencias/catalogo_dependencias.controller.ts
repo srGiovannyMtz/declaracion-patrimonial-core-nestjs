@@ -39,8 +39,9 @@ export class CatalogoDependenciasController {
   findAllPaginated(
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
+    @Query('search') search: string = '',
   ) {
-    return this.catalogoDependenciasService.findAllPaginated(page, limit);
+    return this.catalogoDependenciasService.findAllPaginated(page, limit, search);
   }
 
   @Get(':id')
