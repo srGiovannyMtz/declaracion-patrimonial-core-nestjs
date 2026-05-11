@@ -12,8 +12,8 @@ import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handleba
         port: 587,
         secure: false,
         auth: {
-          user: 'sadelgado@tlajomulco.gob.mx',
-          pass: 'Sagm8004',
+          user: 'no-contestar@tlajomulco.gob.mx',
+          pass: 'Noco9147',
         },
       },
       defaults: {
