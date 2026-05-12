@@ -653,7 +653,7 @@ export class UsuariosService {
 
   async cambiarPassword(usuario_id: string, dto: CambiarPasswordDto) {
     const { currentPassword, newPassword } = dto;
-    const usuario = await this.usuarioModel.findById(usuario_id);
+    const usuario = await this.usuarioModel.findById(usuario_id).select('+password');
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado');
     }
@@ -661,10 +661,15 @@ export class UsuariosService {
     if (!isMatch) {
       throw new UnauthorizedException('La contraseña actual no es válida');
     }
-    //const resp = await this.actualizarPassword(usuario_id, newPassword);
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    usuario.password = hashedPassword;
-    const usuarioActualizado = await usuario.save();
+    const usuarioActualizado = await this.usuarioModel.findByIdAndUpdate(
+      usuario_id,
+      { password: hashedPassword, updatedAt: new Date() },
+      { new: true },
+    );
+    if (!usuarioActualizado) {
+      throw new NotFoundException('Usuario no encontrado al actualizar');
+    }
     return {
       usuario: usuarioActualizado._id,
     };

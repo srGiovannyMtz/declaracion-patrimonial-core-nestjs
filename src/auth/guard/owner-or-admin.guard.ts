@@ -49,6 +49,7 @@ export class OwnerOrAdminGuard implements CanActivate {
     const isAdmin = this.isAdmin(user.roles);
 
     if (
+      this.allowAdminAccess() &&
       isAdmin &&
       policy.strategy !== OwnerPolicyStrategy.DECLARACION_AND_USUARIO_PARAMS
     ) {
@@ -92,6 +93,18 @@ export class OwnerOrAdminGuard implements CanActivate {
         this.assertObjectId(
           declaracionId,
           `Parámetro ${policy.param} no válido`,
+        );
+        const declaracionOwnerId =
+          await this.findDeclaracionOwnerId(declaracionId);
+        this.assertOwnerByUserId(declaracionOwnerId, user.id);
+        return true;
+      }
+
+      case OwnerPolicyStrategy.DECLARACION_ID_BODY: {
+        const declaracionId = request.body?.[policy.field];
+        this.assertObjectId(
+          declaracionId,
+          `Campo ${policy.field} no válido`,
         );
         const declaracionOwnerId =
           await this.findDeclaracionOwnerId(declaracionId);

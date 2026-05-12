@@ -19,7 +19,7 @@ export class MailsService {
   async sendMailResetPassword(correo: string, link: string) {
     this.mailerService.sendMail({
       to: correo,
-      from: 'sadelgado@tlajomulco.gob.mx',
+      from: 'no-contestar@tlajomulco.gob.mx',
       subject: 'RESTABLECER CONTRASEÑA DECLARACIÓN DE PATRIMONIAL',
       template: 'reset-password',
       context: {
@@ -31,7 +31,7 @@ export class MailsService {
   async sendAcuseDeclaracion(ctx: AcuseDeclaracionMailContext): Promise<void> {
     await this.mailerService.sendMail({
       to: ctx.correoPersonal,
-      from: 'sadelgado@tlajomulco.gob.mx',
+      from: 'no-contestar@tlajomulco.gob.mx',
       subject: `Acuse de Declaración Patrimonial ${ctx.tipoDeclaracion} ${ctx.year}`,
       template: 'acuse-declaracion',
       context: {
