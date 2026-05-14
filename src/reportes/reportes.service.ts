@@ -109,6 +109,8 @@ export class ReportesService {
     const rows = declaraciones.map((declaracion) => ({
       numeroEmpleado: this.toSafeString(declaracion.usuario?.num_empleado),
       nombreCompleto: this.toSafeString(declaracion.usuario?.nombre),
+      nombramiento: this.toSafeString(declaracion.usuario?.nombramiento),
+      dependencia: this.obtenerNombreDependencia(declaracion.usuario?.dependencia, declaracion.metadata?.institucion),
       tipoDeclaracion: this.toSafeString(declaracion.metadata?.tipo),
       folioInicial: this.toSafeString(declaracion._id),
       linkTransparencia: `${appUrl}/api/declaraciones/${this.toSafeString(declaracion._id).replace(/"/g, '')}/descargar-pdf-transparencia`,
@@ -181,6 +183,8 @@ export class ReportesService {
     worksheet.columns = [
       { header: 'Número empleado', key: 'numeroEmpleado', width: 20 },
       { header: 'Nombre completo', key: 'nombreCompleto', width: 35 },
+      { header: 'Nombramiento', key: 'nombramiento', width: 30 },
+      { header: 'Dependencia', key: 'dependencia', width: 35 },
       { header: 'Tipo de declaración', key: 'tipoDeclaracion', width: 22 },
       { header: 'Folio inicial', key: 'folioInicial', width: 28 },
       { header: 'Link de Transparencia', key: 'linkTransparencia', width: 60 },
@@ -188,12 +192,12 @@ export class ReportesService {
 
     rows.forEach((row, index) => {
       const excelRow = worksheet.addRow(row);
-      const linkCell = excelRow.getCell(5);
+      const linkCell = excelRow.getCell(7);
       if (row.linkTransparencia) {
         linkCell.value = row.linkTransparencia;
       }
     });
-    this.formatearWorksheet(worksheet, 'A1', 'E1');
+    this.formatearWorksheet(worksheet, 'A1', 'G1');
 
     return this.exportarWorkbook(workbook);
   }
