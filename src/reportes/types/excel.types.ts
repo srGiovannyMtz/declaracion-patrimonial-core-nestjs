@@ -25,6 +25,8 @@ export type DeclaracionReporte = {
 export type Reporte1Row = {
   numeroEmpleado: string;
   nombreCompleto: string;
+  nombramiento: string;
+  dependencia: string;
   tipoDeclaracion: string;
   folioInicial: string;
   linkTransparencia: string;
